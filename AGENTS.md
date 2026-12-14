@@ -1,18 +1,17 @@
 # AGENTS.md: rules for AI in this project
 
-<!-- HOW TO FILL THIS FILE
-Write short, clear rules. AI reads this file before every task.
-Replace every "Write here" line. Look at the assignment, Part 6, for examples.
-Write rules about HOW to work. Do not write features here: features go in specs. -->
-
 ## 1. About the project
-<!-- 2 or 3 lines: what is this app, and who uses it? -->
-Write here
+Ration Desk is a web app for a welfare desk in Karachi. Volunteers use it to
+register families, keep track of stock, give monthly ration and see a monthly
+report. A supervisor checks the difficult cases.
 
 ## 2. Tech and folders
 <!-- Which tools? Which folder holds what? -->
 - Next.js (App Router) with TypeScript. Tests with Vitest.
-- Write here: what goes in app/, lib/, tests/ and specs/
+- app/ holds the pages and screens only (what the user sees).
+- lib/ holds the business rules only (lib/ration-desk.ts).
+- tests/ holds the Vitest tests, one file for each feature.
+- specs/ holds one folder per feature with spec.md, plan.md and tasks.md. Templates are in specs/_templates/.
 
 ## 3. Commands
 - Install: `npm install`
@@ -21,28 +20,49 @@ Write here
 - Check the build: `npm run build`
 
 ## 4. How we work
-<!-- The order AI must follow. Example: read the spec first, one task at a time, stop after each task. -->
-- Write here
+- Read AGENTS.md and the feature's spec.md, plan.md and tasks.md before any task.
+- Follow this order: spec, then plan and tasks, then tests (they must fail first), then code.
+- Do only one task at a time, then stop and wait for me.
+- Do not write code for a feature whose spec is not marked Checked.
+- Do not add anything that is not in the spec. Check the "Not included" list.
+- If something is not clear, ask me. Do not guess.
+- If a client rule changes, update the spec first, then the tests, then the code.
 
 ## 5. Code rules
-<!-- Example: keep business rules in lib/ only. Small functions. Simple names. -->
-- Write here
+- Keep all business rules in lib/ration-desk.ts. No React, localStorage or database code in it.
+- Keep every function name, input and output exactly as in section 10.
+- Each function does one job. Use small functions and simple names.
+- Actions return a result. They do not show messages or alerts by themselves.
+- Each desk keeps its own data. Do not use global variables.
+- Do not install any new package without asking me.
 
 ## 6. Testing rules
-<!-- Example: every rule in the spec has a test. Never delete or skip a test to make it pass. -->
-- Write here
+- Every acceptance criterion in the spec has at least one test. The test name starts with the criterion ID, like "R8-a: ...".
+- Test the limits: exactly at the limit, just below and just above.
+- Write the tests first and run them. They must fail before any code is written.
+- Take the expected values from the spec, never from the code.
+- Never delete, skip or weaken a test to make it pass. If a test and the code disagree, tell me which one is wrong.
+- When an action is refused, a test must check that nothing changed.
 
 ## 7. Git rules
-<!-- Example: one branch per feature. Never push straight to main. Commit message style. -->
-- Write here
+- Use one branch for each feature or change, for example feature/01-families.
+- Never commit or push straight to main. Everything goes in through a pull request.
+- Commit in this order: spec, plan and tasks, tests, code.
+- Commit after every finished task. Use short messages that start with a verb.
 
 ## 8. Safety and data
-<!-- Example: made-up data only. Never show a full CNIC. Ask before installing a package or deleting a file. -->
-- Write here
+- Use only made-up names, CNICs and phone numbers. Never use real people's details.
+- Never show a full CNIC anywhere (screen, report or CSV). Show it like 42101-*******-1.
+- Never put passwords, keys or .env files in Git or in the code.
+- Ask me before deleting a file or running a command you cannot explain.
 
 ## 9. A task is done when
-<!-- Your checklist. Example: tests pass, build passes, tasks.md ticked. -->
-- Write here
+- All tests pass, old and new (npm test).
+- The build passes (npm run build).
+- The task is ticked in tasks.md.
+- Every rule ID in the spec has a test.
+- I tried it by hand in the browser.
+- No unrelated file was changed.
 
 ## 10. Function names (do not change)
 The lead's tests use these. They are written in `lib/ration-desk.ts`.
