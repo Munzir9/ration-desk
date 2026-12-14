@@ -6,6 +6,8 @@ import { createRationDesk, type Family, type FamilyInput, type RationDesk } from
 
 const NAME_MESSAGE = "Name is required";
 const CNIC_MESSAGE = "CNIC must look like 42101-1234567-1";
+const PHONE_MESSAGE = "Phone must be 11 digits starting with 03";
+const AREA_MESSAGE = "Area must be one of: Naya Nazimabad, Orangi, Korangi, Lyari, Malir";
 
 /** The base family from spec section 4: Rs 4,000 per person, so eligible. */
 const baseFamily: FamilyInput = {
@@ -182,6 +184,113 @@ describe("R2: the CNIC must be 5 digits, a dash, 7 digits, a dash, 1 digit", () 
     const result = desk.registerFamily({ ...baseFamily, cnic: "42101-1234567-1 " });
 
     expectRefused(result, CNIC_MESSAGE);
+    expectNothingSaved(desk);
+  });
+});
+
+describe("R3: the phone must be exactly 11 digits starting with 03", () => {
+  it("R3-a: an 11-digit phone starting with 03 is accepted", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "03001234567" });
+
+    expect(result.ok).toBe(true);
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({ ...baseFamily, status: "eligible" });
+  });
+
+  it("R3-b: a 10-digit phone is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "0300123456" });
+
+    expectRefused(result, PHONE_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R3-c: a 12-digit phone is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "030012345678" });
+
+    expectRefused(result, PHONE_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R3-d: a phone starting with 04 is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "04001234567" });
+
+    expectRefused(result, PHONE_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R3-e: a phone with a letter is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "0300123456a" });
+
+    expectRefused(result, PHONE_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R3-f: a phone with a space is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "0300 1234567" });
+
+    expectRefused(result, PHONE_MESSAGE);
+    expectNothingSaved(desk);
+  });
+});
+
+describe("R4: the area must be one of the five areas, spelled exactly", () => {
+  // Each area gets its own CNIC, because one CNIC cannot be registered twice (R7).
+  const areaCases = [
+    { area: "Naya Nazimabad", cnic: "42101-1234567-1" },
+    { area: "Orangi", cnic: "42101-1234567-2" },
+    { area: "Korangi", cnic: "42101-1234567-3" },
+    { area: "Lyari", cnic: "42101-1234567-4" },
+    { area: "Malir", cnic: "42101-1234567-5" },
+  ];
+
+  it("R4-a: each of the five areas is accepted", () => {
+    const desk = makeDesk();
+
+    areaCases.forEach(({ area, cnic }, index) => {
+      const result = desk.registerFamily({ ...baseFamily, area, cnic });
+
+      expect(result.ok).toBe(true);
+      expect(savedFamilies(desk)).toHaveLength(index + 1);
+      expect(desk.getFamily(cnic)).toEqual({ ...baseFamily, area, cnic, status: "eligible" });
+    });
+  });
+
+  it("R4-b: the area \"Gulshan\" is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, area: "Gulshan" });
+
+    expectRefused(result, AREA_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R4-c: the area \"orangi\" in lower case is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, area: "orangi" });
+
+    expectRefused(result, AREA_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R4-d: an area with a trailing space is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, area: "Orangi " });
+
+    expectRefused(result, AREA_MESSAGE);
     expectNothingSaved(desk);
   });
 });
