@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import * as reportModule from "@/lib/ration-desk";
 import {
   createRationDesk,
+  maskCnic,
   type FamilyInput,
   type Item,
   type RationDesk,
@@ -11,8 +13,30 @@ import {
 
 const FULL_STOCK: Record<Item, number> = { flour: 100, rice: 50, sugar: 20, oil: 20, daal: 20 };
 const AREA_ORDER = ["Naya Nazimabad", "Orangi", "Korangi", "Lyari", "Malir"];
+const ITEM_ORDER = ["flour", "rice", "sugar", "oil", "daal"];
 const ZERO_AREAS = { "Naya Nazimabad": 0, Orangi: 0, Korangi: 0, Lyari: 0, Malir: 0 };
 const ZERO_STOCK_USED: Record<Item, number> = { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+const EXPECTED_CSV_R26 = [
+  "Month,Families served",
+  "2026-12,2",
+  "",
+  "Area,Families served",
+  "Naya Nazimabad,1",
+  "Orangi,1",
+  "Korangi,0",
+  "Lyari,0",
+  "Malir,0",
+  "",
+  "Item,Amount used",
+  "flour,30",
+  "rice,15",
+  "sugar,6",
+  "oil,6",
+  "daal,6",
+  "",
+  "Name,Area,CNIC",
+  "Imran Shah,Malir,42101-*******-5",
+].join("\n");
 
 const FATIMA: FamilyInput = {
   name: "Fatima Bibi",
@@ -89,6 +113,35 @@ function serve(desk: RationDesk, cnic: string, date: string): void {
   if (!result.ok) {
     throw new Error(`Setup failed for ${cnic}: ${result.error}`);
   }
+}
+
+function registerAll(desk: RationDesk): void {
+  register(desk, FATIMA);
+  register(desk, AYESHA);
+  register(desk, BILAL);
+  register(desk, SANA);
+  register(desk, IMRAN);
+}
+
+type CsvBuilder = (desk: RationDesk, month: string) => string;
+
+/** Calls the planned plain CSV function without hiding a missing export as a module load failure. */
+function buildCsv(desk: RationDesk, month: string): string {
+  const reportCsv = (reportModule as unknown as { reportCsv?: CsvBuilder }).reportCsv;
+  expect(reportCsv).toBeTypeOf("function");
+  if (!reportCsv) {
+    throw new Error("reportCsv is not exported yet");
+  }
+  return reportCsv(desk, month);
+}
+
+function makeR26Desk(): RationDesk {
+  const desk = makeDesk();
+  fillStock(desk, FULL_STOCK);
+  registerAll(desk);
+  serve(desk, FATIMA.cnic, "2026-12-05");
+  serve(desk, AYESHA.cnic, "2026-12-06");
+  return desk;
 }
 
 describe("R22: a report counts one calendar month", () => {
@@ -226,5 +279,134 @@ describe("R23: the area table shows all five areas in order", () => {
 
     expect(report.byArea).toEqual(ZERO_AREAS);
     expect(Object.keys(report.byArea)).toEqual(AREA_ORDER);
+  });
+});
+
+describe("R24: stock used shows all five items in order", () => {
+  it("R24-a: Small and Large packages in 2026-12 give stock used flour 30, rice 15, sugar 6, oil 6, daal 6", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+    register(desk, AYESHA);
+    serve(desk, FATIMA.cnic, "2026-12-05");
+    serve(desk, AYESHA.cnic, "2026-12-06");
+
+    const report = desk.getMonthlyReport("2026-12");
+
+    expect(report.stockUsed).toEqual({
+      flour: 30,
+      rice: 15,
+      sugar: 6,
+      oil: 6,
+      daal: 6,
+    });
+    expect(Object.keys(report.stockUsed)).toEqual(ITEM_ORDER);
+  });
+
+  it("R24-b: no ration in 2026-12 gives all five items 0", () => {
+    const desk = makeDesk();
+
+    const report = desk.getMonthlyReport("2026-12");
+
+    expect(report.stockUsed).toEqual(ZERO_STOCK_USED);
+    expect(Object.keys(report.stockUsed)).toEqual(ITEM_ORDER);
+  });
+
+  it("R24-c: Small package and a refused review try give stock used flour 10, rice 5, sugar 2, oil 2, daal 2", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+    register(desk, BILAL);
+    serve(desk, FATIMA.cnic, "2026-12-05");
+    const dataBefore = clone(desk.getData());
+    const stockBefore = clone(desk.getStock());
+    const reportBefore = clone(desk.getMonthlyReport("2026-12"));
+
+    const refused = desk.distribute(BILAL.cnic, "2026-12-06");
+
+    expect(refused.ok).toBe(false);
+    expect(desk.getData()).toEqual(dataBefore);
+    expect(desk.getStock()).toEqual(stockBefore);
+
+    const report = desk.getMonthlyReport("2026-12");
+
+    expect(report).toEqual(reportBefore);
+    expect(report.stockUsed).toEqual({
+      flour: 10,
+      rice: 5,
+      sugar: 2,
+      oil: 2,
+      daal: 2,
+    });
+  });
+});
+
+describe("R25: eligible families not served are listed with masked CNIC", () => {
+  it("R25-a: after Fatima is served, the not-served list selects Ayesha and Imran with masked CNICs, not Fatima, Bilal or Sana", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    registerAll(desk);
+    serve(desk, FATIMA.cnic, "2026-12-05");
+
+    const report = desk.getMonthlyReport("2026-12");
+
+    expect(report.notServed).toEqual([AYESHA.cnic, IMRAN.cnic]);
+    const shown = report.notServed.map((cnic) => ({
+      name: desk.getFamily(cnic)?.name,
+      cnic: maskCnic(cnic),
+    }));
+    expect(shown).toEqual([
+      { name: "Ayesha Khan", cnic: "42101-*******-2" },
+      { name: "Imran Shah", cnic: "42101-*******-5" },
+    ]);
+  });
+
+  it("R25-b: with no 2026-12 rations, the not-served list selects all three eligible families, not Bilal or Sana", () => {
+    const desk = makeDesk();
+    registerAll(desk);
+
+    const report = desk.getMonthlyReport("2026-12");
+
+    expect(report.notServed).toEqual([FATIMA.cnic, AYESHA.cnic, IMRAN.cnic]);
+    const shown = report.notServed.map((cnic) => ({
+      name: desk.getFamily(cnic)?.name,
+      cnic: maskCnic(cnic),
+    }));
+    expect(shown).toEqual([
+      { name: "Fatima Bibi", cnic: "42101-*******-1" },
+      { name: "Ayesha Khan", cnic: "42101-*******-2" },
+      { name: "Imran Shah", cnic: "42101-*******-5" },
+    ]);
+  });
+
+  it("R25-c: Imran is shown with masked CNIC 42101-*******-5 and the full CNIC never appears in the displayed value", () => {
+    const desk = makeDesk();
+    register(desk, IMRAN);
+
+    const report = desk.getMonthlyReport("2026-12");
+
+    expect(report.notServed).toEqual([IMRAN.cnic]);
+    const shownCnics = report.notServed.map((cnic) => maskCnic(cnic));
+    expect(shownCnics).toEqual(["42101-*******-5"]);
+    expect(shownCnics.join("\n")).not.toContain(IMRAN.cnic);
+  });
+});
+
+describe("R26: CSV has four parts and never the full CNIC", () => {
+  it("R26-a: the 2026-12 CSV is exactly the four-part text in the spec", () => {
+    const desk = makeR26Desk();
+
+    const csv = buildCsv(desk, "2026-12");
+
+    expect(csv).toBe(EXPECTED_CSV_R26);
+  });
+
+  it("R26-b: the 2026-12 CSV contains 42101-*******-5 for Imran Shah and not the full CNIC 42101-1234567-5", () => {
+    const desk = makeR26Desk();
+
+    const csv = buildCsv(desk, "2026-12");
+
+    expect(csv).toContain("Imran Shah,Malir,42101-*******-5");
+    expect(csv).not.toContain(IMRAN.cnic);
   });
 });
