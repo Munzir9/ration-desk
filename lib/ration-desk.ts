@@ -233,6 +233,17 @@ function readRations(saved: DeskData): Ration[] {
   });
 }
 
+/** Sums the package amounts of the rations in one month, for all five items (R24). */
+function stockUsedFor(rations: Ration[]): Record<Item, number> {
+  const used = emptyStock();
+  for (const ration of rations) {
+    for (const item of ITEMS) {
+      used[item] += ration.items[item];
+    }
+  }
+  return used;
+}
+
 /** All five items must be enough before any stock is taken (R19). */
 function hasEnoughStock(stock: Record<Item, number>, items: Record<Item, number>): boolean {
   return ITEMS.every((item) => stock[item] >= items[item]);
@@ -384,7 +395,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return {
         familiesServed: monthRations.length,
         byArea,
-        stockUsed: emptyStock(),
+        stockUsed: stockUsedFor(monthRations),
         notServed,
       };
     },
