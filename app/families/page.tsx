@@ -9,6 +9,7 @@ import {
   type RationDesk,
   type Status,
 } from "@/lib/ration-desk";
+import Menu from "../menu";
 
 // The one saved key for the whole project. The lib never sees this key.
 const STORAGE_KEY = "ration-desk-data";
@@ -97,6 +98,7 @@ export default function FamiliesPage() {
 
   return (
     <main>
+      <Menu />
       <h1>Families</h1>
 
       <form onSubmit={register}>

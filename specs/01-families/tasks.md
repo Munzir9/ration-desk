@@ -22,5 +22,5 @@
 - [x] 16 (R10): Confirm one message for the first wrong field in the R10 order and that a refusal saves nothing | Files: lib/ration-desk.ts | Done when: R10-a to R10-c pass and R1 to R8 are still green
 - [x] 17 (R9): Build maskCnic | Files: lib/ration-desk.ts | Done when: R9-a to R9-c pass
 - [ ] 18 (R9): Build the families screen: form, status or error line, list, localStorage save and load under "ration-desk-data" | Files: app/families/page.tsx | Done when: by hand, Register shows the status, the row shows name, 42101-*******-1, area, members and status, the full CNIC is nowhere on the page, a refusal shows one clear message and adds nothing, and the row is still there after a refresh
-- [ ] 19: Build the menu and show it on both pages | Files: app/menu.tsx, app/page.tsx, app/families/page.tsx | Done when: Home and Families show in the menu on both pages, both links open the right page, and no link points to a page that does not exist
+- [x] 19: Build the menu and show it on both pages | Files: app/menu.tsx, app/page.tsx, app/families/page.tsx | Done when: Home and Families show in the menu on both pages, both links open the right page, and no link points to a page that does not exist
 - [ ] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green
