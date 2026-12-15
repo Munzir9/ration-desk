@@ -12,7 +12,7 @@
 - [x] 6 (R8): Write the failing tests for 3 members and no rounding, R8-g to R8-j | Files: tests/01-families.test.ts | Done when: those 4 tests fail
 - [x] 7 (R9): Write the failing tests for masking, R9-a to R9-c | Files: tests/01-families.test.ts | Done when: those 3 tests fail
 - [x] 8 (R10): Write the failing tests for one message and nothing saved, R10-a to R10-c | Files: tests/01-families.test.ts | Done when: those 3 tests fail and every refusal test checks the desk is unchanged
-- [ ] 9 (R1, R8): Build the desk: createRationDesk with its own families list, getFamily, the name check and the status helper | Files: lib/ration-desk.ts | Done when: R1-a to R1-c and R8-a to R8-j pass
+- [x] 9 (R1, R8): Build the desk: createRationDesk with its own families list, getFamily, the name check and the status helper | Files: lib/ration-desk.ts | Done when: R1-a to R1-c and R8-a to R8-j pass
 - [ ] 10 (R2): Build the CNIC shape check | Files: lib/ration-desk.ts | Done when: R2-a to R2-l pass
 - [ ] 11 (R3): Build the phone check | Files: lib/ration-desk.ts | Done when: R3-a to R3-f pass
 - [ ] 12 (R4): Build the area check against the five areas | Files: lib/ration-desk.ts | Done when: R4-a to R4-d pass
