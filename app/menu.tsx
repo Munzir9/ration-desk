@@ -13,6 +13,8 @@ export default function Menu() {
         <Link href="/families">Families</Link>
         {" · "}
         <Link href="/stock">Stock</Link>
+        {" · "}
+        <Link href="/distribution">Distribution</Link>
       </p>
     </nav>
   );
