@@ -74,6 +74,10 @@ const INCOME_INVALID = "Income must be a whole number of rupees, 0 or more";
 const CNIC_ALREADY_REGISTERED = "This CNIC is already registered";
 const ITEM_UNKNOWN = `Item must be one of: ${ITEMS.join(", ")}`;
 const QUANTITY_INVALID = "Quantity must be a whole number above 0";
+const CNIC_NOT_REGISTERED = "This CNIC is not registered";
+const FAMILY_NOT_ELIGIBLE = "This family is not eligible for ration";
+const ALREADY_RECEIVED_THIS_MONTH = "This family already received ration this month";
+const NOT_ENOUGH_STOCK = "Not enough stock for this ration";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -194,6 +198,60 @@ function isLow(item: Item, quantity: number): boolean {
   return quantity < LARGE_PACKAGE[item];
 }
 
+/** One ration given; the saved list is used to stop a second ration in the same month (R18). */
+type Ration = {
+  slip: string;
+  cnic: string;
+  date: string;
+  packageName: Package["name"];
+  items: Record<Item, number>;
+};
+
+/** Reads the saved rations out of DeskData, or starts with an empty list (R18, R21). */
+function readRations(saved: DeskData): Ration[] {
+  if (!saved || typeof saved !== "object") return [];
+  const savedRations = (saved as { rations?: unknown }).rations;
+  if (!Array.isArray(savedRations)) return [];
+  return savedRations.map((ration) => {
+    const record = ration as Ration;
+    return {
+      slip: record.slip,
+      cnic: record.cnic,
+      date: record.date,
+      packageName: record.packageName,
+      items: { ...record.items },
+    };
+  });
+}
+
+/** All five items must be enough before any stock is taken (R19). */
+function hasEnoughStock(stock: Record<Item, number>, items: Record<Item, number>): boolean {
+  return ITEMS.every((item) => stock[item] >= items[item]);
+}
+
+/** The calendar month of a date like "2026-12-05" is its year and month, "2026-12" (R18). */
+function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+/** True when this family already got a ration in the same year and month (R18). */
+function alreadyReceivedThisMonth(rations: Ration[], cnic: string, date: string): boolean {
+  const month = monthOf(date);
+  return rations.some((ration) => ration.cnic === cnic && monthOf(ration.date) === month);
+}
+
+/** The first slip is "1" and each next one is one more than the highest saved slip (R21). */
+function nextSlipNumber(rations: Ration[]): string {
+  let highest = 0;
+  for (const ration of rations) {
+    const number = Number(ration.slip);
+    if (Number.isInteger(number) && number > highest) {
+      highest = number;
+    }
+  }
+  return String(highest + 1);
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
@@ -217,6 +275,7 @@ export function packageFor(members: number): Package {
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = readFamilies(saved);
   const stock = readStock(saved);
+  const rations: Ration[] = readRations(saved);
 
   return {
     registerFamily(input) {
@@ -266,14 +325,44 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getLowStockItems(): Item[] {
       return ITEMS.filter((item) => isLow(item, stock[item]));
     },
-    distribute(_cnic: string, _date: string): Result<{ slip: string; package: Record<Item, number> }> {
-      throw new Error("Not built yet");
+    distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }> {
+      const family = families.find((entry) => entry.cnic === cnic);
+      if (!family) {
+        return { ok: false, error: CNIC_NOT_REGISTERED };
+      }
+      if (family.status !== "eligible") {
+        return { ok: false, error: FAMILY_NOT_ELIGIBLE };
+      }
+      if (alreadyReceivedThisMonth(rations, cnic, date)) {
+        return { ok: false, error: ALREADY_RECEIVED_THIS_MONTH };
+      }
+
+      const pkg = packageFor(family.members);
+      if (!hasEnoughStock(stock, pkg.items)) {
+        return { ok: false, error: NOT_ENOUGH_STOCK };
+      }
+      for (const item of ITEMS) {
+        stock[item] = stock[item] - pkg.items[item];
+      }
+      const slip = nextSlipNumber(rations);
+      rations.push({
+        slip,
+        cnic,
+        date,
+        packageName: pkg.name,
+        items: { ...pkg.items },
+      });
+      return { ok: true, slip, package: { ...pkg.items } };
     },
     getMonthlyReport(_month: string): MonthlyReport {
       throw new Error("Not built yet");
     },
     getData(): DeskData {
-      return { families: families.map((family) => ({ ...family })), stock: { ...stock } };
+      return {
+        families: families.map((family) => ({ ...family })),
+        stock: { ...stock },
+        rations: rations.map((ration) => ({ ...ration, items: { ...ration.items } })),
+      };
     },
   };
 }
