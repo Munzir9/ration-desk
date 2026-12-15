@@ -55,6 +55,7 @@ export type RationDesk = {
 
 const NAME_REQUIRED = "Name is required";
 const CNIC_INVALID = "CNIC must look like 42101-1234567-1";
+const PHONE_INVALID = "Phone must be 11 digits starting with 03";
 
 /** The income per person limits in rupees (R8). */
 const ELIGIBLE_PER_PERSON = 8000;
@@ -68,6 +69,11 @@ function hasName(name: string): boolean {
 /** The CNIC is 5 digits, a dash, 7 digits, a dash, 1 digit, with nothing else (R2). */
 function hasCnicShape(cnic: string): boolean {
   return /^[0-9]{5}-[0-9]{7}-[0-9]$/.test(cnic);
+}
+
+/** The phone is exactly 11 digits starting with 03, with nothing else (R3). */
+function hasPhoneShape(phone: string): boolean {
+  return /^03[0-9]{9}$/.test(phone);
 }
 
 /**
@@ -107,6 +113,9 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
       if (!hasCnicShape(input.cnic)) {
         return { ok: false, error: CNIC_INVALID };
+      }
+      if (!hasPhoneShape(input.phone)) {
+        return { ok: false, error: PHONE_INVALID };
       }
 
       const status = statusFor(input.members, input.income);
