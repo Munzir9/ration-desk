@@ -616,4 +616,80 @@ describe("R8: eligibility from income per person, compared exactly", () => {
       status: "not_eligible",
     });
   });
+
+  /** Registers the base family with 3 members and this monthly income. */
+  function registerForThree(desk: RationDesk, income: number) {
+    return desk.registerFamily({ ...baseFamily, members: 3, income });
+  }
+
+  it("R8-g: exactly Rs 8,000 per person for 3 members is eligible", () => {
+    const desk = makeDesk();
+
+    const result = registerForThree(desk, 24000);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 3,
+      income: 24000,
+      status: "eligible",
+    });
+  });
+
+  it("R8-h: Rs 8,000.33 per person for 3 members is review (no rounding)", () => {
+    const desk = makeDesk();
+
+    // 24,001 / 3 is 8,000.33..., which is more than 8,000. Rounding would hide this.
+    const result = registerForThree(desk, 24001);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("review");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 3,
+      income: 24001,
+      status: "review",
+    });
+  });
+
+  it("R8-i: exactly Rs 12,000 per person for 3 members is review", () => {
+    const desk = makeDesk();
+
+    const result = registerForThree(desk, 36000);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("review");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 3,
+      income: 36000,
+      status: "review",
+    });
+  });
+
+  it("R8-j: Rs 12,000.33 per person for 3 members is not eligible (no rounding)", () => {
+    const desk = makeDesk();
+
+    // 36,001 / 3 is 12,000.33..., which is more than 12,000. Rounding would hide this.
+    const result = registerForThree(desk, 36001);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The spec writes "not eligible"; the fixed Status type spells it "not_eligible".
+    expect(result.status).toBe("not_eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 3,
+      income: 36001,
+      status: "not_eligible",
+    });
+  });
 });

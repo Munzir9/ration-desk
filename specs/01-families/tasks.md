@@ -9,7 +9,7 @@
 - [x] 3 (R5, R6): Write the failing tests for members and income, R5-a to R6-e | Files: tests/01-families.test.ts | Done when: those 11 tests fail
 - [x] 4 (R7): Write the failing tests for the duplicate CNIC, R7-a to R7-c | Files: tests/01-families.test.ts | Done when: those 3 tests fail, and each one counts the saved families
 - [x] 5 (R8): Write the failing tests for Rs 8,000 and Rs 12,000 per person, R8-a to R8-f | Files: tests/01-families.test.ts | Done when: those 6 tests fail
-- [ ] 6 (R8): Write the failing tests for 3 members and no rounding, R8-g to R8-j | Files: tests/01-families.test.ts | Done when: those 4 tests fail
+- [x] 6 (R8): Write the failing tests for 3 members and no rounding, R8-g to R8-j | Files: tests/01-families.test.ts | Done when: those 4 tests fail
 - [ ] 7 (R9): Write the failing tests for masking, R9-a to R9-c | Files: tests/01-families.test.ts | Done when: those 3 tests fail
 - [ ] 8 (R10): Write the failing tests for one message and nothing saved, R10-a to R10-c | Files: tests/01-families.test.ts | Done when: those 3 tests fail and every refusal test checks the desk is unchanged
 - [ ] 9 (R1, R8): Build the desk: createRationDesk with its own families list, getFamily, the name check and the status helper | Files: lib/ration-desk.ts | Done when: R1-a to R1-c and R8-a to R8-j pass
