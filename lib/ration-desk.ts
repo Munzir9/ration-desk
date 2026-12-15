@@ -57,6 +57,11 @@ const NAME_REQUIRED = "Name is required";
 const CNIC_INVALID = "CNIC must look like 42101-1234567-1";
 const PHONE_INVALID = "Phone must be 11 digits starting with 03";
 const AREA_INVALID = `Area must be one of: ${AREAS.join(", ")}`;
+const MEMBERS_INVALID = "Members must be a whole number from 1 to 20";
+
+/** The smallest and largest number of family members (R5). */
+const MIN_MEMBERS = 1;
+const MAX_MEMBERS = 20;
 
 /** The income per person limits in rupees (R8). */
 const ELIGIBLE_PER_PERSON = 8000;
@@ -80,6 +85,11 @@ function hasPhoneShape(phone: string): boolean {
 /** The area must be one of the five areas, spelled and capitalised exactly (R4). */
 function hasKnownArea(area: string): boolean {
   return AREAS.some((known) => known === area);
+}
+
+/** The members are a whole number from 1 to 20; 1 and 20 are allowed (R5). */
+function hasValidMembers(members: number): boolean {
+  return Number.isInteger(members) && members >= MIN_MEMBERS && members <= MAX_MEMBERS;
 }
 
 /**
@@ -125,6 +135,9 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
       if (!hasKnownArea(input.area)) {
         return { ok: false, error: AREA_INVALID };
+      }
+      if (!hasValidMembers(input.members)) {
+        return { ok: false, error: MEMBERS_INVALID };
       }
 
       const status = statusFor(input.members, input.income);
