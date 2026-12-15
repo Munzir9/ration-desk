@@ -4,7 +4,7 @@ import { createRationDesk, type Item, type RationDesk } from "@/lib/ration-desk"
 // that is not built yet makes its own test fail instead of breaking the whole file.
 import * as rules from "@/lib/ration-desk";
 
-// Tests for specs/02-stock/spec.md, one test per acceptance criterion (R11 to R13 so far).
+// Tests for specs/02-stock/spec.md, one test per acceptance criterion (R11 to R15).
 // Expected values come from the spec, never from the code. All details are made up.
 
 const EMPTY_STOCK: Record<Item, number> = { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
@@ -40,6 +40,14 @@ function expectStock(desk: RationDesk, expected: Record<Item, number>): void {
   const saved = desk.getData() as { stock?: Record<Item, number>; families?: unknown } | undefined;
   expect(saved?.stock).toEqual(expected);
   expect(Array.isArray(saved?.families)).toBe(true);
+}
+
+/** No item's stock may be below 0 (R15). */
+function expectNoNegativeStock(desk: RationDesk): void {
+  const stock = desk.getStock();
+  for (const item of Object.keys(stock) as Item[]) {
+    expect(stock[item]).toBeGreaterThanOrEqual(0);
+  }
 }
 
 describe("R11: the five items and their units", () => {
@@ -172,5 +180,128 @@ describe("R13: the package for a family size", () => {
       name: "Large",
       items: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
     });
+  });
+});
+
+describe("R14: the low stock warning", () => {
+  it("R14-a: 19 kg of flour is low", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 19 });
+
+    expect(desk.getLowStockItems()).toContain("flour");
+  });
+
+  it("R14-b: exactly 20 kg of flour is not low", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 20 });
+
+    expect(desk.getLowStockItems()).not.toContain("flour");
+  });
+
+  it("R14-c: 21 kg of flour is not low", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 21 });
+
+    expect(desk.getLowStockItems()).not.toContain("flour");
+  });
+
+  it("R14-d: rice 9, sugar 3, oil 3 and daal 3 are all low", () => {
+    const desk = makeDesk();
+    add(desk, { rice: 9, sugar: 3, oil: 3, daal: 3 });
+
+    const low = desk.getLowStockItems();
+    for (const item of ["rice", "sugar", "oil", "daal"] as const) {
+      expect(low).toContain(item);
+    }
+  });
+
+  it("R14-e: rice 10, sugar 4, oil 4 and daal 4 are not low", () => {
+    const desk = makeDesk();
+    add(desk, { rice: 10, sugar: 4, oil: 4, daal: 4 });
+
+    const low = desk.getLowStockItems();
+    for (const item of ["rice", "sugar", "oil", "daal"] as const) {
+      expect(low).not.toContain(item);
+    }
+  });
+
+  it("R14-f: rice 11, sugar 5, oil 5 and daal 5 are not low", () => {
+    const desk = makeDesk();
+    add(desk, { rice: 11, sugar: 5, oil: 5, daal: 5 });
+
+    const low = desk.getLowStockItems();
+    for (const item of ["rice", "sugar", "oil", "daal"] as const) {
+      expect(low).not.toContain(item);
+    }
+  });
+
+  it("R14-g: 0 kg of flour is low", () => {
+    const desk = makeDesk();
+
+    expect(desk.getLowStockItems()).toContain("flour");
+  });
+
+  it("R14-h: a new desk reports all five items low", () => {
+    const desk = makeDesk();
+
+    expect([...desk.getLowStockItems()].sort()).toEqual(["daal", "flour", "oil", "rice", "sugar"]);
+  });
+
+  it("R14-i: only flour is named when only flour is low", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 19, rice: 10, sugar: 4, oil: 4, daal: 4 });
+
+    expect(desk.getLowStockItems()).toEqual(["flour"]);
+  });
+
+  it("R14-j: flour and rice are both named when both are low", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 19, rice: 9, sugar: 4, oil: 4, daal: 4 });
+
+    expect(desk.getLowStockItems()).toEqual(["flour", "rice"]);
+  });
+
+  it("R14-k: no item low gives an empty list, so no warning", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 });
+
+    expect(desk.getLowStockItems()).toEqual([]);
+  });
+});
+
+describe("R15: stock never goes below 0", () => {
+  it("R15-a: a new desk has no item below 0", () => {
+    const desk = makeDesk();
+
+    expectStock(desk, { ...EMPTY_STOCK });
+    expectNoNegativeStock(desk);
+  });
+
+  it("R15-b: a refused 0 leaves flour at 3 kg", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 3 });
+
+    expectRefused(desk.addStock("flour", 0));
+    expectStock(desk, { ...EMPTY_STOCK, flour: 3 });
+    expectNoNegativeStock(desk);
+  });
+
+  it("R15-c: a refused -5 leaves flour at 0 kg, never below 0", () => {
+    const desk = makeDesk();
+
+    expectRefused(desk.addStock("flour", -5));
+    expectStock(desk, { ...EMPTY_STOCK });
+    expectNoNegativeStock(desk);
+  });
+
+  it("R15-d: adding 8 kg to flour leaves rice at 0 and nothing below 0", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 2 });
+
+    const result = desk.addStock("flour", 8);
+
+    expect(result.ok).toBe(true);
+    expectStock(desk, { ...EMPTY_STOCK, flour: 10 });
+    expectNoNegativeStock(desk);
   });
 });
