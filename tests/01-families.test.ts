@@ -10,6 +10,7 @@ const PHONE_MESSAGE = "Phone must be 11 digits starting with 03";
 const AREA_MESSAGE = "Area must be one of: Naya Nazimabad, Orangi, Korangi, Lyari, Malir";
 const MEMBERS_MESSAGE = "Members must be a whole number from 1 to 20";
 const INCOME_MESSAGE = "Income must be a whole number of rupees, 0 or more";
+const DUPLICATE_MESSAGE = "This CNIC is already registered";
 
 /** The base family from spec section 4: Rs 4,000 per person, so eligible. */
 const baseFamily: FamilyInput = {
@@ -438,6 +439,71 @@ describe("R6: the income must be a whole number of rupees, 0 or more", () => {
       members: 4,
       income: 1000000,
       status: "not_eligible",
+    });
+  });
+});
+
+describe("R7: the same CNIC cannot be registered twice", () => {
+  it("R7-a: the same CNIC is refused and one family stays unchanged", () => {
+    const desk = makeDesk();
+
+    const first = desk.registerFamily({ ...baseFamily });
+    expect(first.ok).toBe(true);
+
+    const savedBefore = savedFamilies(desk);
+    expect(savedBefore).toHaveLength(1);
+
+    // A different name must not help: only the CNIC decides.
+    const result = desk.registerFamily({ ...baseFamily, name: "Ayesha Khan" });
+
+    expectRefused(result, DUPLICATE_MESSAGE);
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(savedFamilies(desk)).toEqual(savedBefore);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({ ...baseFamily, status: "eligible" });
+  });
+
+  it("R7-b: a registered review family's CNIC is refused again", () => {
+    const desk = makeDesk();
+    // 40,000 for 4 members is Rs 10,000 per person, so the family needs review (R8).
+    const reviewFamily: FamilyInput = {
+      ...baseFamily,
+      name: "Sana Ali",
+      cnic: "42101-1234567-2",
+      members: 4,
+      income: 40000,
+    };
+
+    const first = desk.registerFamily({ ...reviewFamily });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.status).toBe("review");
+
+    const savedBefore = savedFamilies(desk);
+    expect(savedBefore).toHaveLength(1);
+
+    const result = desk.registerFamily({ ...reviewFamily, name: "Bilal Ahmed" });
+
+    expectRefused(result, DUPLICATE_MESSAGE);
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(savedFamilies(desk)).toEqual(savedBefore);
+    expect(desk.getFamily("42101-1234567-2")).toEqual({ ...reviewFamily, status: "review" });
+  });
+
+  it("R7-c: a second, different CNIC is accepted and both are saved", () => {
+    const desk = makeDesk();
+
+    const first = desk.registerFamily({ ...baseFamily });
+    expect(first.ok).toBe(true);
+
+    const second = desk.registerFamily({ ...baseFamily, cnic: "42101-1234567-2" });
+    expect(second.ok).toBe(true);
+
+    expect(savedFamilies(desk)).toHaveLength(2);
+    expect(desk.getFamily("42101-1234567-1")).toEqual({ ...baseFamily, status: "eligible" });
+    expect(desk.getFamily("42101-1234567-2")).toEqual({
+      ...baseFamily,
+      cnic: "42101-1234567-2",
+      status: "eligible",
     });
   });
 });
