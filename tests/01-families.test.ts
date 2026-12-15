@@ -724,3 +724,52 @@ describe("R9: a full CNIC is never shown, only the masked one", () => {
     expect(desk.getFamily(baseFamily.cnic)).toEqual({ ...baseFamily, status: "eligible" });
   });
 });
+
+describe("R10: one clear message for the first wrong field, and nothing saved", () => {
+  it("R10-a: a wrong phone is refused and no partial family is saved", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "12345" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe(PHONE_MESSAGE);
+    // No family and no partial family: the list is still empty.
+    expect(savedFamilies(desk)).toHaveLength(0);
+    expect(desk.getFamily(baseFamily.cnic)).toBeUndefined();
+  });
+
+  it("R10-b: with phone and area both wrong, only the phone message is shown", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, phone: "12345", area: "Gulshan" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    // Phone comes before area in the R10 order, so the phone message is the only one.
+    expect(result.error).toBe(PHONE_MESSAGE);
+    expect(result.error).not.toContain("Area");
+    expect(savedFamilies(desk)).toHaveLength(0);
+    expect(desk.getFamily(baseFamily.cnic)).toBeUndefined();
+  });
+
+  it("R10-c: a refused registration leaves the saved family and the count unchanged", () => {
+    const desk = makeDesk();
+
+    const first = desk.registerFamily({ ...baseFamily });
+    expect(first.ok).toBe(true);
+
+    const savedBefore = savedFamilies(desk);
+    expect(savedBefore).toHaveLength(1);
+
+    const result = desk.registerFamily({ ...baseFamily, name: "Ayesha Khan", cnic: "42101-12345-1" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe(CNIC_MESSAGE);
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(savedFamilies(desk)).toEqual(savedBefore);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({ ...baseFamily, status: "eligible" });
+    expect(desk.getFamily("42101-12345-1")).toBeUndefined();
+  });
+});
