@@ -16,6 +16,15 @@ export type Area = (typeof AREAS)[number];
 export type Item = (typeof ITEMS)[number];
 export type Status = "eligible" | "review" | "not_eligible";
 
+/** The unit each item is counted in: oil in litres, the other four in kg (R11). */
+export const ITEM_UNITS: Record<Item, string> = {
+  flour: "kg",
+  rice: "kg",
+  sugar: "kg",
+  oil: "litres",
+  daal: "kg",
+};
+
 /** What the volunteer types when registering a family. */
 export type FamilyInput = {
   name: string;
@@ -60,6 +69,8 @@ const AREA_INVALID = `Area must be one of: ${AREAS.join(", ")}`;
 const MEMBERS_INVALID = "Members must be a whole number from 1 to 20";
 const INCOME_INVALID = "Income must be a whole number of rupees, 0 or more";
 const CNIC_ALREADY_REGISTERED = "This CNIC is already registered";
+const ITEM_UNKNOWN = `Item must be one of: ${ITEMS.join(", ")}`;
+const QUANTITY_INVALID = "Quantity must be a whole number above 0";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -117,6 +128,40 @@ function readFamilies(saved: DeskData): Family[] {
   return families.map((family) => ({ ...(family as Family) }));
 }
 
+/** The desk keeps exactly the five items; any other name is not a stock item (R11). */
+function isKnownItem(item: string): item is Item {
+  return ITEMS.some((known) => known === item);
+}
+
+/** A quantity must be a whole number above 0; 1 is allowed (R12). */
+function hasValidQuantity(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity > 0;
+}
+
+/** All five items at 0, in the ITEMS order (R11). */
+function emptyStock(): Record<Item, number> {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+/**
+ * Reads the saved stock out of DeskData. Any item that is missing, or whose saved
+ * value is not a whole number 0 or more, starts at 0 instead (R11, R15).
+ */
+function readStock(saved: DeskData): Record<Item, number> {
+  const stock = emptyStock();
+  if (!saved || typeof saved !== "object") return stock;
+  const savedStock = (saved as { stock?: unknown }).stock;
+  if (!savedStock || typeof savedStock !== "object") return stock;
+  const values = savedStock as Record<string, unknown>;
+  for (const item of ITEMS) {
+    const value = values[item];
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+      stock[item] = value;
+    }
+  }
+  return stock;
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
@@ -128,6 +173,7 @@ export function maskCnic(cnic: string): string {
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = readFamilies(saved);
+  const stock = readStock(saved);
 
   return {
     registerFamily(input) {
@@ -160,11 +206,19 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getFamily(cnic) {
       return families.find((family) => family.cnic === cnic);
     },
-    addStock(_item: string, _quantity: number): Result {
-      throw new Error("Not built yet");
+    addStock(item, quantity): Result {
+      if (!isKnownItem(item)) {
+        return { ok: false, error: ITEM_UNKNOWN };
+      }
+      if (!hasValidQuantity(quantity)) {
+        return { ok: false, error: QUANTITY_INVALID };
+      }
+
+      stock[item] = stock[item] + quantity;
+      return { ok: true };
     },
     getStock(): Record<Item, number> {
-      throw new Error("Not built yet");
+      return { ...stock };
     },
     getLowStockItems(): Item[] {
       throw new Error("Not built yet");
@@ -176,7 +230,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       throw new Error("Not built yet");
     },
     getData(): DeskData {
-      return { families: families.map((family) => ({ ...family })) };
+      return { families: families.map((family) => ({ ...family })), stock: { ...stock } };
     },
   };
 }
