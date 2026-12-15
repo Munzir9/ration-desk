@@ -6,7 +6,7 @@
 
 - [x] 1 (R1, R2): Write the failing tests for the name and the CNIC, R1-a to R2-l | Files: tests/01-families.test.ts | Done when: `npm test` runs and those 15 tests fail
 - [x] 2 (R3, R4): Write the failing tests for the phone and the area, R3-a to R4-d | Files: tests/01-families.test.ts | Done when: those 10 tests fail
-- [ ] 3 (R5, R6): Write the failing tests for members and income, R5-a to R6-e | Files: tests/01-families.test.ts | Done when: those 11 tests fail
+- [x] 3 (R5, R6): Write the failing tests for members and income, R5-a to R6-e | Files: tests/01-families.test.ts | Done when: those 11 tests fail
 - [ ] 4 (R7): Write the failing tests for the duplicate CNIC, R7-a to R7-c | Files: tests/01-families.test.ts | Done when: those 3 tests fail, and each one counts the saved families
 - [ ] 5 (R8): Write the failing tests for Rs 8,000 and Rs 12,000 per person, R8-a to R8-f | Files: tests/01-families.test.ts | Done when: those 6 tests fail
 - [ ] 6 (R8): Write the failing tests for 3 members and no rounding, R8-g to R8-j | Files: tests/01-families.test.ts | Done when: those 4 tests fail

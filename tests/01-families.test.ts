@@ -8,6 +8,8 @@ const NAME_MESSAGE = "Name is required";
 const CNIC_MESSAGE = "CNIC must look like 42101-1234567-1";
 const PHONE_MESSAGE = "Phone must be 11 digits starting with 03";
 const AREA_MESSAGE = "Area must be one of: Naya Nazimabad, Orangi, Korangi, Lyari, Malir";
+const MEMBERS_MESSAGE = "Members must be a whole number from 1 to 20";
+const INCOME_MESSAGE = "Income must be a whole number of rupees, 0 or more";
 
 /** The base family from spec section 4: Rs 4,000 per person, so eligible. */
 const baseFamily: FamilyInput = {
@@ -292,5 +294,150 @@ describe("R4: the area must be one of the five areas, spelled exactly", () => {
 
     expectRefused(result, AREA_MESSAGE);
     expectNothingSaved(desk);
+  });
+});
+
+describe("R5: the members must be a whole number from 1 to 20", () => {
+  it("R5-a: 1 member with Rs 8,000 per person is eligible", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 1, income: 8000 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 1,
+      income: 8000,
+      status: "eligible",
+    });
+  });
+
+  it("R5-b: 0 members is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 0 });
+
+    expectRefused(result, MEMBERS_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R5-c: 20 members with Rs 8,000 per person is eligible", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 20, income: 160000 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 20,
+      income: 160000,
+      status: "eligible",
+    });
+  });
+
+  it("R5-d: 21 members is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 21 });
+
+    expectRefused(result, MEMBERS_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R5-e: 2.5 members is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 2.5 });
+
+    expectRefused(result, MEMBERS_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R5-f: -1 members is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: -1 });
+
+    expectRefused(result, MEMBERS_MESSAGE);
+    expectNothingSaved(desk);
+  });
+});
+
+describe("R6: the income must be a whole number of rupees, 0 or more", () => {
+  it("R6-a: income 0 is accepted as eligible", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 4, income: 0 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 0,
+      status: "eligible",
+    });
+  });
+
+  it("R6-b: income -1 is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 4, income: -1 });
+
+    expectRefused(result, INCOME_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R6-c: income 15000.5 is refused", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 4, income: 15000.5 });
+
+    expectRefused(result, INCOME_MESSAGE);
+    expectNothingSaved(desk);
+  });
+
+  it("R6-d: income 25000 for 4 members is eligible", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 4, income: 25000 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 25000,
+      status: "eligible",
+    });
+  });
+
+  it("R6-e: income 1000000 for 4 members is not eligible", () => {
+    const desk = makeDesk();
+
+    const result = desk.registerFamily({ ...baseFamily, members: 4, income: 1000000 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The spec writes "not eligible"; the fixed Status type in lib/ration-desk.ts
+    // spells that value "not_eligible", so that is the value tested here.
+    expect(result.status).toBe("not_eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 1000000,
+      status: "not_eligible",
+    });
   });
 });
