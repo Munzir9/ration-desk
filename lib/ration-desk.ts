@@ -174,6 +174,15 @@ function emptyStock(): Record<Item, number> {
   return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
 }
 
+/** All five areas at 0, in the AREAS order (R23). */
+function emptyAreaCounts(): Record<Area, number> {
+  const counts = {} as Record<Area, number>;
+  for (const area of AREAS) {
+    counts[area] = 0;
+  }
+  return counts;
+}
+
 /**
  * Reads the saved stock out of DeskData. Any item that is missing, or whose saved
  * value is not a whole number 0 or more, starts at 0 instead (R11, R15).
@@ -354,8 +363,30 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       });
       return { ok: true, slip, package: { ...pkg.items } };
     },
-    getMonthlyReport(_month: string): MonthlyReport {
-      throw new Error("Not built yet");
+    getMonthlyReport(month: string): MonthlyReport {
+      const monthRations = rations.filter((ration) => monthOf(ration.date) === month);
+      const byArea = emptyAreaCounts();
+      for (const ration of monthRations) {
+        const family = families.find((entry) => entry.cnic === ration.cnic);
+        if (family && hasKnownArea(family.area)) {
+          byArea[family.area as Area] += 1;
+        }
+      }
+
+      const notServed = families
+        .filter(
+          (family) =>
+            family.status === "eligible" &&
+            !monthRations.some((ration) => ration.cnic === family.cnic),
+        )
+        .map((family) => family.cnic);
+
+      return {
+        familiesServed: monthRations.length,
+        byArea,
+        stockUsed: emptyStock(),
+        notServed,
+      };
     },
     getData(): DeskData {
       return {
