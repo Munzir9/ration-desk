@@ -37,6 +37,9 @@ export type FamilyInput = {
 
 export type Family = FamilyInput & { status: Status };
 
+/** The package a family gets, with the five amounts in it (R13). */
+export type Package = { name: "Small" | "Large"; items: Record<Item, number> };
+
 /** Every action returns { ok: true, ... } or { ok: false, error: "clear message" }. */
 export type Fail = { ok: false; error: string };
 export type Result<T = object> = ({ ok: true } & T) | Fail;
@@ -91,6 +94,18 @@ const LARGE_PACKAGE: Record<Item, number> = {
   oil: 4,
   daal: 4,
 };
+
+/** What one Small package holds, for a family of 1 to 4 members (R13). */
+const SMALL_PACKAGE: Record<Item, number> = {
+  flour: 10,
+  rice: 5,
+  sugar: 2,
+  oil: 2,
+  daal: 2,
+};
+
+/** A family of 4 members or fewer gets the Small package; 5 or more gets the Large one (R13). */
+const SMALL_MAX_MEMBERS = 4;
 
 /** The name of the head of the family cannot be empty or only spaces (R1). */
 function hasName(name: string): boolean {
@@ -182,6 +197,17 @@ function isLow(item: Item, quantity: number): boolean {
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
+}
+
+/**
+ * The package for a family's size: Small for 1 to 4 members, Large for 5 or more (R13).
+ * It reads the one SMALL_PACKAGE and LARGE_PACKAGE, so the amounts live in one place.
+ */
+export function packageFor(members: number): Package {
+  if (members <= SMALL_MAX_MEMBERS) {
+    return { name: "Small", items: { ...SMALL_PACKAGE } };
+  }
+  return { name: "Large", items: { ...LARGE_PACKAGE } };
 }
 
 /**
