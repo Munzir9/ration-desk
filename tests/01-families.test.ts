@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createRationDesk, type Family, type FamilyInput, type RationDesk } from "@/lib/ration-desk";
+import { createRationDesk, maskCnic, type Family, type FamilyInput, type RationDesk } from "@/lib/ration-desk";
 
-// Tests for specs/01-families/spec.md. Task 1: the name (R1) and the CNIC (R2).
+// Tests for specs/01-families/spec.md, one test per acceptance criterion (R1 to R9 so far).
 // Expected values come from the spec, never from the code. All details are made up.
 
 const NAME_MESSAGE = "Name is required";
@@ -691,5 +691,36 @@ describe("R8: eligibility from income per person, compared exactly", () => {
       income: 36001,
       status: "not_eligible",
     });
+  });
+});
+
+describe("R9: a full CNIC is never shown, only the masked one", () => {
+  it("R9-a: 42101-1234567-1 is shown as 42101-*******-1 and the full CNIC is not in it", () => {
+    const masked = maskCnic("42101-1234567-1");
+
+    expect(masked).toBe("42101-*******-1");
+    expect(masked).not.toContain("42101-1234567-1");
+  });
+
+  it("R9-b: 03001-7654321-9 is shown as 03001-*******-9", () => {
+    const masked = maskCnic("03001-7654321-9");
+
+    expect(masked).toBe("03001-*******-9");
+    expect(masked).not.toContain("03001-7654321-9");
+  });
+
+  it("R9-c: the duplicate message shows no full CNIC", () => {
+    const desk = makeDesk();
+
+    const first = desk.registerFamily({ ...baseFamily });
+    expect(first.ok).toBe(true);
+
+    const result = desk.registerFamily({ ...baseFamily, name: "Ayesha Khan" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).not.toContain("42101-1234567-1");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({ ...baseFamily, status: "eligible" });
   });
 });
