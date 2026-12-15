@@ -507,3 +507,113 @@ describe("R7: the same CNIC cannot be registered twice", () => {
     });
   });
 });
+
+describe("R8: eligibility from income per person, compared exactly", () => {
+  /** Registers the base family with 4 members and this monthly income. */
+  function registerForFour(desk: RationDesk, income: number) {
+    return desk.registerFamily({ ...baseFamily, members: 4, income });
+  }
+
+  it("R8-a: exactly Rs 8,000 per person is eligible", () => {
+    const desk = makeDesk();
+
+    const result = registerForFour(desk, 32000);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 32000,
+      status: "eligible",
+    });
+  });
+
+  it("R8-b: Rs 7,999 per person is eligible", () => {
+    const desk = makeDesk();
+
+    const result = registerForFour(desk, 31996);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 31996,
+      status: "eligible",
+    });
+  });
+
+  it("R8-c: Rs 8,001 per person is review", () => {
+    const desk = makeDesk();
+
+    const result = registerForFour(desk, 32004);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("review");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 32004,
+      status: "review",
+    });
+  });
+
+  it("R8-d: Rs 11,999 per person is review", () => {
+    const desk = makeDesk();
+
+    const result = registerForFour(desk, 47996);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("review");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 47996,
+      status: "review",
+    });
+  });
+
+  it("R8-e: exactly Rs 12,000 per person is review", () => {
+    const desk = makeDesk();
+
+    const result = registerForFour(desk, 48000);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe("review");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 48000,
+      status: "review",
+    });
+  });
+
+  it("R8-f: Rs 12,001 per person is not eligible", () => {
+    const desk = makeDesk();
+
+    const result = registerForFour(desk, 48004);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The spec writes "not eligible"; the fixed Status type spells it "not_eligible".
+    expect(result.status).toBe("not_eligible");
+    expect(savedFamilies(desk)).toHaveLength(1);
+    expect(desk.getFamily(baseFamily.cnic)).toEqual({
+      ...baseFamily,
+      members: 4,
+      income: 48004,
+      status: "not_eligible",
+    });
+  });
+});
