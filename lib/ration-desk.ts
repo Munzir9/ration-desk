@@ -207,6 +207,23 @@ type Ration = {
   items: Record<Item, number>;
 };
 
+/** Reads the saved rations out of DeskData, or starts with an empty list (R18, R21). */
+function readRations(saved: DeskData): Ration[] {
+  if (!saved || typeof saved !== "object") return [];
+  const savedRations = (saved as { rations?: unknown }).rations;
+  if (!Array.isArray(savedRations)) return [];
+  return savedRations.map((ration) => {
+    const record = ration as Ration;
+    return {
+      slip: record.slip,
+      cnic: record.cnic,
+      date: record.date,
+      packageName: record.packageName,
+      items: { ...record.items },
+    };
+  });
+}
+
 /** All five items must be enough before any stock is taken (R19). */
 function hasEnoughStock(stock: Record<Item, number>, items: Record<Item, number>): boolean {
   return ITEMS.every((item) => stock[item] >= items[item]);
@@ -258,7 +275,7 @@ export function packageFor(members: number): Package {
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = readFamilies(saved);
   const stock = readStock(saved);
-  const rations: Ration[] = [];
+  const rations: Ration[] = readRations(saved);
 
   return {
     registerFamily(input) {

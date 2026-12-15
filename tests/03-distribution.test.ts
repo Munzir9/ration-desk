@@ -563,6 +563,43 @@ describe("R21: slip numbers and slip details", () => {
     expectStock(desk, { flour: 70, rice: 35, sugar: 14, oil: 14, daal: 14 });
   });
 
+  it("R21 edge: saved rations keep slip details and continue numbering after reload", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+    register(desk, AYESHA);
+    const first = desk.distribute(FATIMA.cnic, "2026-12-05");
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.slip).toBe("1");
+
+    const reloaded = createRationDesk(desk.getData());
+
+    const rations = savedRations(reloaded) as Array<Record<string, unknown>>;
+    expect(rations).toHaveLength(1);
+    expect(rations[0]).toMatchObject({
+      slip: "1",
+      cnic: FATIMA.cnic,
+      date: "2026-12-05",
+      packageName: "Small",
+      items: SMALL_PACKAGE,
+    });
+
+    const dataBefore = clone(reloaded.getData());
+    const refused = reloaded.distribute(FATIMA.cnic, "2026-12-20");
+    expectRefused(refused, ALREADY_RECEIVED_MESSAGE);
+    expectStock(reloaded, { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 });
+    expect(reloaded.getData()).toEqual(dataBefore);
+    expect(savedRations(reloaded)).toHaveLength(1);
+
+    const second = reloaded.distribute(AYESHA.cnic, "2026-12-06");
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.slip).toBe("2");
+    expect(second.package).toEqual(LARGE_PACKAGE);
+    expectStock(reloaded, { flour: 70, rice: 35, sugar: 14, oil: 14, daal: 14 });
+  });
+
   it("R21-d: slip numbers continue across months, the third ration gets slip 3", () => {
     const desk = makeDesk();
     fillStock(desk, FULL_STOCK);
