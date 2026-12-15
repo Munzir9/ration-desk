@@ -15,7 +15,7 @@
 - [x] 9 (R1, R8): Build the desk: createRationDesk with its own families list, getFamily, the name check and the status helper | Files: lib/ration-desk.ts | Done when: R1-a to R1-c and R8-a to R8-j pass
 - [x] 10 (R2): Build the CNIC shape check | Files: lib/ration-desk.ts | Done when: R2-a to R2-l pass
 - [x] 11 (R3): Build the phone check | Files: lib/ration-desk.ts | Done when: R3-a to R3-f pass
-- [ ] 12 (R4): Build the area check against the five areas | Files: lib/ration-desk.ts | Done when: R4-a to R4-d pass
+- [x] 12 (R4): Build the area check against the five areas | Files: lib/ration-desk.ts | Done when: R4-a to R4-d pass
 - [ ] 13 (R5): Build the members check (whole number, 1 to 20) | Files: lib/ration-desk.ts | Done when: R5-a to R5-f pass
 - [ ] 14 (R6): Build the income check (whole number, 0 or more) | Files: lib/ration-desk.ts | Done when: R6-a to R6-e pass
 - [ ] 15 (R7): Build the duplicate check, after the field checks | Files: lib/ration-desk.ts | Done when: R7-a to R7-c pass

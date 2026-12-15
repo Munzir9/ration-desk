@@ -56,6 +56,7 @@ export type RationDesk = {
 const NAME_REQUIRED = "Name is required";
 const CNIC_INVALID = "CNIC must look like 42101-1234567-1";
 const PHONE_INVALID = "Phone must be 11 digits starting with 03";
+const AREA_INVALID = `Area must be one of: ${AREAS.join(", ")}`;
 
 /** The income per person limits in rupees (R8). */
 const ELIGIBLE_PER_PERSON = 8000;
@@ -74,6 +75,11 @@ function hasCnicShape(cnic: string): boolean {
 /** The phone is exactly 11 digits starting with 03, with nothing else (R3). */
 function hasPhoneShape(phone: string): boolean {
   return /^03[0-9]{9}$/.test(phone);
+}
+
+/** The area must be one of the five areas, spelled and capitalised exactly (R4). */
+function hasKnownArea(area: string): boolean {
+  return AREAS.some((known) => known === area);
 }
 
 /**
@@ -116,6 +122,9 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
       if (!hasPhoneShape(input.phone)) {
         return { ok: false, error: PHONE_INVALID };
+      }
+      if (!hasKnownArea(input.area)) {
+        return { ok: false, error: AREA_INVALID };
       }
 
       const status = statusFor(input.members, input.income);
