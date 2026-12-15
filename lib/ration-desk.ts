@@ -54,6 +54,7 @@ export type RationDesk = {
 };
 
 const NAME_REQUIRED = "Name is required";
+const CNIC_INVALID = "CNIC must look like 42101-1234567-1";
 
 /** The income per person limits in rupees (R8). */
 const ELIGIBLE_PER_PERSON = 8000;
@@ -62,6 +63,11 @@ const REVIEW_PER_PERSON = 12000;
 /** The name of the head of the family cannot be empty or only spaces (R1). */
 function hasName(name: string): boolean {
   return name.trim().length > 0;
+}
+
+/** The CNIC is 5 digits, a dash, 7 digits, a dash, 1 digit, with nothing else (R2). */
+function hasCnicShape(cnic: string): boolean {
+  return /^[0-9]{5}-[0-9]{7}-[0-9]$/.test(cnic);
 }
 
 /**
@@ -98,6 +104,9 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     registerFamily(input) {
       if (!hasName(input.name)) {
         return { ok: false, error: NAME_REQUIRED };
+      }
+      if (!hasCnicShape(input.cnic)) {
+        return { ok: false, error: CNIC_INVALID };
       }
 
       const status = statusFor(input.members, input.income);
