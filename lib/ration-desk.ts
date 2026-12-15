@@ -288,6 +288,34 @@ export function packageFor(members: number): Package {
   return { name: "Large", items: { ...LARGE_PACKAGE } };
 }
 
+/** Builds the exact four-part monthly report CSV as plain text with masked CNICs (R26). */
+export function reportCsv(desk: RationDesk, month: string): string {
+  const report = desk.getMonthlyReport(month);
+  const lines = [
+    "Month,Families served",
+    `${month},${report.familiesServed}`,
+    "",
+    "Area,Families served",
+  ];
+  for (const area of AREAS) {
+    lines.push(`${area},${report.byArea[area]}`);
+  }
+
+  lines.push("", "Item,Amount used");
+  for (const item of ITEMS) {
+    lines.push(`${item},${report.stockUsed[item]}`);
+  }
+
+  lines.push("", "Name,Area,CNIC");
+  for (const cnic of report.notServed) {
+    const family = desk.getFamily(cnic);
+    if (family) {
+      lines.push(`${family.name},${family.area},${maskCnic(cnic)}`);
+    }
+  }
+  return lines.join("\n");
+}
+
 /**
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
