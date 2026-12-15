@@ -119,7 +119,7 @@ function readFamilies(saved: DeskData): Family[] {
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
-  throw new Error("Not built yet");
+  return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
 }
 
 /**
