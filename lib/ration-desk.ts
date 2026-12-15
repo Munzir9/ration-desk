@@ -16,6 +16,15 @@ export type Area = (typeof AREAS)[number];
 export type Item = (typeof ITEMS)[number];
 export type Status = "eligible" | "review" | "not_eligible";
 
+/** The unit each item is counted in: oil in litres, the other four in kg (R11). */
+export const ITEM_UNITS: Record<Item, string> = {
+  flour: "kg",
+  rice: "kg",
+  sugar: "kg",
+  oil: "litres",
+  daal: "kg",
+};
+
 /** What the volunteer types when registering a family. */
 export type FamilyInput = {
   name: string;
@@ -27,6 +36,9 @@ export type FamilyInput = {
 };
 
 export type Family = FamilyInput & { status: Status };
+
+/** The package a family gets, with the five amounts in it (R13). */
+export type Package = { name: "Small" | "Large"; items: Record<Item, number> };
 
 /** Every action returns { ok: true, ... } or { ok: false, error: "clear message" }. */
 export type Fail = { ok: false; error: string };
@@ -60,6 +72,8 @@ const AREA_INVALID = `Area must be one of: ${AREAS.join(", ")}`;
 const MEMBERS_INVALID = "Members must be a whole number from 1 to 20";
 const INCOME_INVALID = "Income must be a whole number of rupees, 0 or more";
 const CNIC_ALREADY_REGISTERED = "This CNIC is already registered";
+const ITEM_UNKNOWN = `Item must be one of: ${ITEMS.join(", ")}`;
+const QUANTITY_INVALID = "Quantity must be a whole number above 0";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -68,6 +82,30 @@ const MAX_MEMBERS = 20;
 /** The income per person limits in rupees (R8). */
 const ELIGIBLE_PER_PERSON = 8000;
 const REVIEW_PER_PERSON = 12000;
+
+/**
+ * What one Large package holds, for a family of 5 or more members (R13).
+ * The same numbers are the low line: an item below one Large package is low (R14).
+ */
+const LARGE_PACKAGE: Record<Item, number> = {
+  flour: 20,
+  rice: 10,
+  sugar: 4,
+  oil: 4,
+  daal: 4,
+};
+
+/** What one Small package holds, for a family of 1 to 4 members (R13). */
+const SMALL_PACKAGE: Record<Item, number> = {
+  flour: 10,
+  rice: 5,
+  sugar: 2,
+  oil: 2,
+  daal: 2,
+};
+
+/** A family of 4 members or fewer gets the Small package; 5 or more gets the Large one (R13). */
+const SMALL_MAX_MEMBERS = 4;
 
 /** The name of the head of the family cannot be empty or only spaces (R1). */
 function hasName(name: string): boolean {
@@ -117,9 +155,59 @@ function readFamilies(saved: DeskData): Family[] {
   return families.map((family) => ({ ...(family as Family) }));
 }
 
+/** The desk keeps exactly the five items; any other name is not a stock item (R11). */
+function isKnownItem(item: string): item is Item {
+  return ITEMS.some((known) => known === item);
+}
+
+/** A quantity must be a whole number above 0; 1 is allowed (R12). */
+function hasValidQuantity(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity > 0;
+}
+
+/** All five items at 0, in the ITEMS order (R11). */
+function emptyStock(): Record<Item, number> {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+/**
+ * Reads the saved stock out of DeskData. Any item that is missing, or whose saved
+ * value is not a whole number 0 or more, starts at 0 instead (R11, R15).
+ */
+function readStock(saved: DeskData): Record<Item, number> {
+  const stock = emptyStock();
+  if (!saved || typeof saved !== "object") return stock;
+  const savedStock = (saved as { stock?: unknown }).stock;
+  if (!savedStock || typeof savedStock !== "object") return stock;
+  const values = savedStock as Record<string, unknown>;
+  for (const item of ITEMS) {
+    const value = values[item];
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+      stock[item] = value;
+    }
+  }
+  return stock;
+}
+
+/** An item is low when its stock is below one Large package of that item (R14). */
+function isLow(item: Item, quantity: number): boolean {
+  return quantity < LARGE_PACKAGE[item];
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
+}
+
+/**
+ * The package for a family's size: Small for 1 to 4 members, Large for 5 or more (R13).
+ * It reads the one SMALL_PACKAGE and LARGE_PACKAGE, so the amounts live in one place.
+ */
+export function packageFor(members: number): Package {
+  if (members <= SMALL_MAX_MEMBERS) {
+    return { name: "Small", items: { ...SMALL_PACKAGE } };
+  }
+  return { name: "Large", items: { ...LARGE_PACKAGE } };
 }
 
 /**
@@ -128,6 +216,7 @@ export function maskCnic(cnic: string): string {
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = readFamilies(saved);
+  const stock = readStock(saved);
 
   return {
     registerFamily(input) {
@@ -160,14 +249,22 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getFamily(cnic) {
       return families.find((family) => family.cnic === cnic);
     },
-    addStock(_item: string, _quantity: number): Result {
-      throw new Error("Not built yet");
+    addStock(item, quantity): Result {
+      if (!isKnownItem(item)) {
+        return { ok: false, error: ITEM_UNKNOWN };
+      }
+      if (!hasValidQuantity(quantity)) {
+        return { ok: false, error: QUANTITY_INVALID };
+      }
+
+      stock[item] = stock[item] + quantity;
+      return { ok: true };
     },
     getStock(): Record<Item, number> {
-      throw new Error("Not built yet");
+      return { ...stock };
     },
     getLowStockItems(): Item[] {
-      throw new Error("Not built yet");
+      return ITEMS.filter((item) => isLow(item, stock[item]));
     },
     distribute(_cnic: string, _date: string): Result<{ slip: string; package: Record<Item, number> }> {
       throw new Error("Not built yet");
@@ -176,7 +273,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       throw new Error("Not built yet");
     },
     getData(): DeskData {
-      return { families: families.map((family) => ({ ...family })) };
+      return { families: families.map((family) => ({ ...family })), stock: { ...stock } };
     },
   };
 }

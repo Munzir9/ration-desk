@@ -1,0 +1,14 @@
+# Tasks: Keep track of stock
+
+- Plan: specs/02-stock/plan.md
+
+> Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
+
+- [x] 1 (R11, R12, R13): Write the failing tests for the five items and their units, for adding stock, and for the Small and Large packages, R11-a to R13-d, plus the item-not-known edge case | Files: tests/02-stock.test.ts | Done when: `npm test` runs and those 16 tests fail, and each refusal test checks `result.ok === false` and re-reads `getStock()` and `getData()` to show the count did not change, without matching the message text
+- [x] 2 (R14, R15): Write the failing tests for low stock and for stock never going below 0, R14-a to R15-d | Files: tests/02-stock.test.ts | Done when: those 15 tests fail, and every refusal test checks `result.ok === false` and re-reads the stock to prove nothing changed, without matching the message text
+- [x] 3 (R11, R12, R15): Build the stock record of the five items starting at 0, read back from saved data, with `getStock`, `ITEM_UNITS`, and `addStock` checking the item and the whole number above 0 before it adds | Files: lib/ration-desk.ts | Done when: R11-a to R11-c, R12-a to R12-h and R15-a to R15-d pass, and `getData()` still returns the families list
+- [x] 4 (R14): Build `getLowStockItems` with one Large package as the low line for each item, so 0 is low and exactly the Large amount is not | Files: lib/ration-desk.ts | Done when: R14-a to R14-k pass and R11, R12 and R15 are still green
+- [x] 5 (R13): Build `packageFor` (Small for 1 to 4 members, Large for 5 or more) from the one package constant, and record `ITEM_UNITS` and `packageFor` in the section 10 list; no existing name, input or output changes | Files: lib/ration-desk.ts, AGENTS.md | Done when: R13-a to R13-d pass, the package amounts are written in one place only, and the whole `npm test` is green
+- [x] 6 (R11, R12, R13, R14): Build the stock screen: the add form with the five items and a quantity, the table of each item with its unit, the warning that names every low item, both packages, and the localStorage save and load under "ration-desk-data" | Files: app/stock/page.tsx | Done when: by hand, the form lists exactly flour, rice, sugar, oil and daal with an Add stock button, the table shows kg for four items and litres for oil, adding 0 shows one clear message and changes nothing, adding 25 kg of flour takes flour to 25 kg and flour leaves the warning, the warning names every low item and is gone when nothing is low, both packages show their five amounts, and the stock is still there after a refresh
+- [x] 7: Add the Stock link to the menu | Files: app/menu.tsx | Done when: Home, Families and Stock show in the menu, the Stock link opens /stock, and no link points to a page that does not exist
+- [x] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green

@@ -69,6 +69,9 @@ The lead's tests use these. They are written in `lib/ration-desk.ts`.
 - Keep every name, input and output in `lib/ration-desk.ts`. Build the insides only.
 - `lib/ration-desk.ts` holds the rules only. No React, no localStorage, no database code in it.
 - If a change card adds a new input, add it to `lib/ration-desk.ts` and to this list.
+- Added in Feature 2 (Stock); keep these names, inputs and outputs:
+  - `packageFor(members: number)`: the package for a family size, `{ name: "Small" | "Large", items: Record<Item, number> }` (R13).
+  - `ITEM_UNITS`: the unit of each item, `Record<Item, string>` (R11).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
