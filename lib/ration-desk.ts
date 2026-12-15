@@ -58,6 +58,7 @@ const CNIC_INVALID = "CNIC must look like 42101-1234567-1";
 const PHONE_INVALID = "Phone must be 11 digits starting with 03";
 const AREA_INVALID = `Area must be one of: ${AREAS.join(", ")}`;
 const MEMBERS_INVALID = "Members must be a whole number from 1 to 20";
+const INCOME_INVALID = "Income must be a whole number of rupees, 0 or more";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -90,6 +91,11 @@ function hasKnownArea(area: string): boolean {
 /** The members are a whole number from 1 to 20; 1 and 20 are allowed (R5). */
 function hasValidMembers(members: number): boolean {
   return Number.isInteger(members) && members >= MIN_MEMBERS && members <= MAX_MEMBERS;
+}
+
+/** The income is a whole number of rupees, 0 or more, with no upper limit (R6). */
+function hasValidIncome(income: number): boolean {
+  return Number.isInteger(income) && income >= 0;
 }
 
 /**
@@ -138,6 +144,9 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
       if (!hasValidMembers(input.members)) {
         return { ok: false, error: MEMBERS_INVALID };
+      }
+      if (!hasValidIncome(input.income)) {
+        return { ok: false, error: INCOME_INVALID };
       }
 
       const status = statusFor(input.members, input.income);
