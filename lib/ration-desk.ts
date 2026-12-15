@@ -80,6 +80,18 @@ const MAX_MEMBERS = 20;
 const ELIGIBLE_PER_PERSON = 8000;
 const REVIEW_PER_PERSON = 12000;
 
+/**
+ * What one Large package holds, for a family of 5 or more members (R13).
+ * The same numbers are the low line: an item below one Large package is low (R14).
+ */
+const LARGE_PACKAGE: Record<Item, number> = {
+  flour: 20,
+  rice: 10,
+  sugar: 4,
+  oil: 4,
+  daal: 4,
+};
+
 /** The name of the head of the family cannot be empty or only spaces (R1). */
 function hasName(name: string): boolean {
   return name.trim().length > 0;
@@ -162,6 +174,11 @@ function readStock(saved: DeskData): Record<Item, number> {
   return stock;
 }
 
+/** An item is low when its stock is below one Large package of that item (R14). */
+function isLow(item: Item, quantity: number): boolean {
+  return quantity < LARGE_PACKAGE[item];
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
@@ -221,7 +238,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { ...stock };
     },
     getLowStockItems(): Item[] {
-      throw new Error("Not built yet");
+      return ITEMS.filter((item) => isLow(item, stock[item]));
     },
     distribute(_cnic: string, _date: string): Result<{ slip: string; package: Record<Item, number> }> {
       throw new Error("Not built yet");
