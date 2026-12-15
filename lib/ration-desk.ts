@@ -77,6 +77,7 @@ const QUANTITY_INVALID = "Quantity must be a whole number above 0";
 const CNIC_NOT_REGISTERED = "This CNIC is not registered";
 const FAMILY_NOT_ELIGIBLE = "This family is not eligible for ration";
 const ALREADY_RECEIVED_THIS_MONTH = "This family already received ration this month";
+const NOT_ENOUGH_STOCK = "Not enough stock for this ration";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -202,7 +203,14 @@ type Ration = {
   slip: string;
   cnic: string;
   date: string;
+  packageName: Package["name"];
+  items: Record<Item, number>;
 };
+
+/** All five items must be enough before any stock is taken (R19). */
+function hasEnoughStock(stock: Record<Item, number>, items: Record<Item, number>): boolean {
+  return ITEMS.every((item) => stock[item] >= items[item]);
+}
 
 /** The calendar month of a date like "2026-12-05" is its year and month, "2026-12" (R18). */
 function monthOf(date: string): string {
@@ -313,14 +321,20 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
 
       const pkg = packageFor(family.members);
-      if (ITEMS.some((item) => stock[item] < pkg.items[item])) {
-        throw new Error("Not built yet");
+      if (!hasEnoughStock(stock, pkg.items)) {
+        return { ok: false, error: NOT_ENOUGH_STOCK };
       }
       for (const item of ITEMS) {
         stock[item] = stock[item] - pkg.items[item];
       }
       const slip = nextSlipNumber(rations);
-      rations.push({ slip, cnic, date });
+      rations.push({
+        slip,
+        cnic,
+        date,
+        packageName: pkg.name,
+        items: { ...pkg.items },
+      });
       return { ok: true, slip, package: { ...pkg.items } };
     },
     getMonthlyReport(_month: string): MonthlyReport {
@@ -330,7 +344,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return {
         families: families.map((family) => ({ ...family })),
         stock: { ...stock },
-        rations: rations.map((ration) => ({ ...ration })),
+        rations: rations.map((ration) => ({ ...ration, items: { ...ration.items } })),
       };
     },
   };
