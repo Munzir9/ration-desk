@@ -174,6 +174,15 @@ function emptyStock(): Record<Item, number> {
   return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
 }
 
+/** All five areas at 0, in the AREAS order (R23). */
+function emptyAreaCounts(): Record<Area, number> {
+  const counts = {} as Record<Area, number>;
+  for (const area of AREAS) {
+    counts[area] = 0;
+  }
+  return counts;
+}
+
 /**
  * Reads the saved stock out of DeskData. Any item that is missing, or whose saved
  * value is not a whole number 0 or more, starts at 0 instead (R11, R15).
@@ -224,6 +233,17 @@ function readRations(saved: DeskData): Ration[] {
   });
 }
 
+/** Sums the package amounts of the rations in one month, for all five items (R24). */
+function stockUsedFor(rations: Ration[]): Record<Item, number> {
+  const used = emptyStock();
+  for (const ration of rations) {
+    for (const item of ITEMS) {
+      used[item] += ration.items[item];
+    }
+  }
+  return used;
+}
+
 /** All five items must be enough before any stock is taken (R19). */
 function hasEnoughStock(stock: Record<Item, number>, items: Record<Item, number>): boolean {
   return ITEMS.every((item) => stock[item] >= items[item]);
@@ -266,6 +286,34 @@ export function packageFor(members: number): Package {
     return { name: "Small", items: { ...SMALL_PACKAGE } };
   }
   return { name: "Large", items: { ...LARGE_PACKAGE } };
+}
+
+/** Builds the exact four-part monthly report CSV as plain text with masked CNICs (R26). */
+export function reportCsv(desk: RationDesk, month: string): string {
+  const report = desk.getMonthlyReport(month);
+  const lines = [
+    "Month,Families served",
+    `${month},${report.familiesServed}`,
+    "",
+    "Area,Families served",
+  ];
+  for (const area of AREAS) {
+    lines.push(`${area},${report.byArea[area]}`);
+  }
+
+  lines.push("", "Item,Amount used");
+  for (const item of ITEMS) {
+    lines.push(`${item},${report.stockUsed[item]}`);
+  }
+
+  lines.push("", "Name,Area,CNIC");
+  for (const cnic of report.notServed) {
+    const family = desk.getFamily(cnic);
+    if (family) {
+      lines.push(`${family.name},${family.area},${maskCnic(cnic)}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 /**
@@ -354,8 +402,30 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       });
       return { ok: true, slip, package: { ...pkg.items } };
     },
-    getMonthlyReport(_month: string): MonthlyReport {
-      throw new Error("Not built yet");
+    getMonthlyReport(month: string): MonthlyReport {
+      const monthRations = rations.filter((ration) => monthOf(ration.date) === month);
+      const byArea = emptyAreaCounts();
+      for (const ration of monthRations) {
+        const family = families.find((entry) => entry.cnic === ration.cnic);
+        if (family && hasKnownArea(family.area)) {
+          byArea[family.area as Area] += 1;
+        }
+      }
+
+      const notServed = families
+        .filter(
+          (family) =>
+            family.status === "eligible" &&
+            !monthRations.some((ration) => ration.cnic === family.cnic),
+        )
+        .map((family) => family.cnic);
+
+      return {
+        familiesServed: monthRations.length,
+        byArea,
+        stockUsed: stockUsedFor(monthRations),
+        notServed,
+      };
     },
     getData(): DeskData {
       return {

@@ -72,6 +72,8 @@ The lead's tests use these. They are written in `lib/ration-desk.ts`.
 - Added in Feature 2 (Stock); keep these names, inputs and outputs:
   - `packageFor(members: number)`: the package for a family size, `{ name: "Small" | "Large", items: Record<Item, number> }` (R13).
   - `ITEM_UNITS`: the unit of each item, `Record<Item, string>` (R11).
+- Added in Feature 4 (Report); keep this name, input and output:
+  - `reportCsv(desk: RationDesk, month: string): string`: the exact four-part monthly report CSV text with masked CNICs and no browser code (R26).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
