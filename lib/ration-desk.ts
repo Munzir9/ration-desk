@@ -59,6 +59,7 @@ const PHONE_INVALID = "Phone must be 11 digits starting with 03";
 const AREA_INVALID = `Area must be one of: ${AREAS.join(", ")}`;
 const MEMBERS_INVALID = "Members must be a whole number from 1 to 20";
 const INCOME_INVALID = "Income must be a whole number of rupees, 0 or more";
+const CNIC_ALREADY_REGISTERED = "This CNIC is already registered";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -147,6 +148,9 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
       if (!hasValidIncome(input.income)) {
         return { ok: false, error: INCOME_INVALID };
+      }
+      if (families.some((family) => family.cnic === input.cnic)) {
+        return { ok: false, error: CNIC_ALREADY_REGISTERED };
       }
 
       const status = statusFor(input.members, input.income);

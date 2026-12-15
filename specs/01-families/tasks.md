@@ -18,7 +18,7 @@
 - [x] 12 (R4): Build the area check against the five areas | Files: lib/ration-desk.ts | Done when: R4-a to R4-d pass
 - [x] 13 (R5): Build the members check (whole number, 1 to 20) | Files: lib/ration-desk.ts | Done when: R5-a to R5-f pass
 - [x] 14 (R6): Build the income check (whole number, 0 or more) | Files: lib/ration-desk.ts | Done when: R6-a to R6-e pass
-- [ ] 15 (R7): Build the duplicate check, after the field checks | Files: lib/ration-desk.ts | Done when: R7-a to R7-c pass
+- [x] 15 (R7): Build the duplicate check, after the field checks | Files: lib/ration-desk.ts | Done when: R7-a to R7-c pass
 - [ ] 16 (R10): Confirm one message for the first wrong field in the R10 order and that a refusal saves nothing | Files: lib/ration-desk.ts | Done when: R10-a to R10-c pass and R1 to R8 are still green
 - [ ] 17 (R9): Build maskCnic | Files: lib/ration-desk.ts | Done when: R9-a to R9-c pass
 - [ ] 18 (R9): Build the families screen: form, status or error line, list, localStorage save and load under "ration-desk-data" | Files: app/families/page.tsx | Done when: by hand, Register shows the status, the row shows name, 42101-*******-1, area, members and status, the full CNIC is nowhere on the page, a refusal shows one clear message and adds nothing, and the row is still there after a refresh
