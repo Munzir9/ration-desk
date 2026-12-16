@@ -1,7 +1,7 @@
 # Spec: Give monthly ration
 
 - Feature: 03 Distribution day
-- Status: Done
+- Status: Checked
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
@@ -17,6 +17,7 @@ it is the base for the monthly report.
 - As a volunteer, I want a family that is not registered, is not eligible or already got ration this month to be refused with a clear message, so that nobody gets ration wrongly or twice.
 - As a volunteer, I want the stock to go down by itself when I give ration, so that the count in the store stays right without extra work.
 - As a volunteer, I want a slip number on every ration, so that we can show a family was served and count the rations.
+- As a volunteer, I want the slip to show who collected the ration, so that we know when a neighbour or relative collected it for a family.
 
 ## 3. Rules
 One family gets ration at a time, and the volunteer gives the date of the ration.
@@ -27,11 +28,13 @@ A date is written like 2026-12-14 (year, month, day) and a month like 2026-12.
 - R18: A family gets ration only once in a calendar month. A month is the year and the month together: 31 December and 1 January are two different months, and the same month in another year is a different month. A second try in the same month is refused with the message "This family already received ration this month".
 - R19: A family gets the package for its size, from R13: Small for 1 to 4 members (flour 10 kg, rice 5 kg, sugar 2 kg, oil 2 litres, daal 2 kg) and Large for 5 or more members (flour 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, daal 4 kg). All five items are checked before anything is given. If any one of the five is not enough for the package, the whole ration is refused with the message "Not enough stock for this ration" and nothing changes: no stock is taken, no slip number is used, and the family is not recorded as served.
 - R20: Giving ration takes the package amounts out of the stock, one for one, for each of the five items. The new stock is the old stock minus the package. Stock never goes below 0, and only a ration that passes every check changes it.
-- R21: Every ration given gets a slip number. It is a plain number: the first ration of the desk is 1, and every ration after that is one more than the last. A refused try does not use a slip number, and a slip number is never used twice. The slip shows the slip number, the family's name, the CNIC masked as in R9 (like 42101-*******-1), the area, the date, the package size (Small or Large) and the five amounts.
+- R21: Every ration given gets a slip number. It is a plain number: the first ration of the desk is 1, and every ration after that is one more than the last. A refused try does not use a slip number, and a slip number is never used twice. The slip shows the slip number, the family's name, the CNIC masked as in R9 (like 42101-*******-1), the area, the date, the package size (Small or Large), the five amounts and the collector line from R27 ("Collected by: <name>").
+- R27: Giving ration takes one more optional input, collectedBy, the name of the person who collects the ration. The old two-input call (without collectedBy) still works. If collectedBy is not given, the collector is the name of the head of the family. If collectedBy is given, it must not be empty or only spaces; if it is empty or only spaces, the ration is refused with the message "Collector name cannot be empty" and nothing changes: stock, slip numbers, saved rations and the family's record stay the same. This check runs first, before every other check, including "the CNIC is not registered". The slip shows one more line: "Collected by: <name>", where <name> is collectedBy when it is given, or the name of the head of the family when it is not given. The package, the monthly limit, the stock rules, the report and the CSV do not change.
 
 When more than one check fails, the checks run in this order and only the first
-failure is shown: (1) the CNIC is not registered, (2) the family is not eligible,
-(3) the family already got ration this month, (4) there is not enough stock.
+failure is shown: (1) the collector name is not empty when collectedBy is given,
+(2) the CNIC is not registered, (3) the family is not eligible,
+(4) the family already got ration this month, (5) there is not enough stock.
 
 None of the refusal messages contains the full CNIC (R9).
 
@@ -77,6 +80,15 @@ means flour 100 kg, rice 50 kg, sugar 20 kg, oil 20 litres, daal 20 kg.
 - R21-c: Given Fatima Bibi got ration on 2026-12-05 (slip 1) and the stock is now flour 90 kg, rice 45 kg, sugar 18 kg, oil 18 litres, daal 18 kg, when a ration is refused for the unregistered CNIC 42101-1234567-9 on 2026-12-06 and Ayesha Khan then gets ration on 2026-12-07, then Ayesha's slip number is 2, not 3.
 - R21-d: Given Fatima Bibi (slip 1, 2026-12-05) and Ayesha Khan (slip 2, 2026-12-06) both got ration, when Fatima gets ration again on 2027-01-05, then her slip number is 3, and the stock becomes flour 60 kg, rice 30 kg, sugar 12 kg, oil 12 litres, daal 12 kg.
 
+- R27-a: Given Fatima Bibi (Orangi, 4 members) is registered and the stock is full, when ration is given to her on 2026-12-05 without collectedBy (the old two-input call), then it is accepted with slip number 1, the collector is "Fatima Bibi" (the head of the family), the slip shows "Collected by: Fatima Bibi", and the stock becomes flour 90 kg, rice 45 kg, sugar 18 kg, oil 18 litres, daal 18 kg.
+- R27-b: Given Fatima Bibi is registered and the stock is full, when ration is given to her on 2026-12-05 with collectedBy "Ahmed Ali", then it is accepted with slip number 1, the collector is "Ahmed Ali", the slip shows "Collected by: Ahmed Ali" and not "Collected by: Fatima Bibi", the saved ration records collector "Ahmed Ali", and the stock becomes flour 90 kg, rice 45 kg, sugar 18 kg, oil 18 litres, daal 18 kg.
+- R27-c: Given Fatima Bibi is registered and the stock is full, when ration is given to her on 2026-12-05 with collectedBy "A" (one non-space character, the shortest valid name), then it is accepted with slip number 1, the collector is "A", the slip shows "Collected by: A", and the stock becomes flour 90 kg, rice 45 kg, sugar 18 kg, oil 18 litres, daal 18 kg.
+- R27-d: Given Fatima Bibi is registered and the stock is full, when ration is given to her on 2026-12-05 with collectedBy "" (empty), then it is refused with "Collector name cannot be empty" and nothing changes: the stock stays flour 100 kg, rice 50 kg, sugar 20 kg, oil 20 litres, daal 20 kg, no slip number is used, no ration is saved and her record stays unchanged; when she is then given ration on 2026-12-06 with collectedBy "Ahmed Ali", then it is accepted with slip number 1 (not 2) and the stock becomes flour 90 kg, rice 45 kg, sugar 18 kg, oil 18 litres, daal 18 kg.
+- R27-e: Given Fatima Bibi is registered and the stock is full, when ration is given to her on 2026-12-05 with collectedBy "   " (spaces only), then it is refused with "Collector name cannot be empty" and nothing changes: the stock stays flour 100 kg, rice 50 kg, sugar 20 kg, oil 20 litres, daal 20 kg, no slip number is used, no ration is saved and her record stays unchanged.
+- R27-f: Given no family with CNIC 42101-1234567-9 is registered and the stock is full, when a ration is given to 42101-1234567-9 on 2026-12-14 with collectedBy "", then it is refused with "Collector name cannot be empty" (the collector check runs first, not "This CNIC is not registered") and nothing changes: the stock stays flour 100 kg, rice 50 kg, sugar 20 kg, oil 20 litres, daal 20 kg, no slip number is used, and no family record is added or changed.
+- R27-g: Given Bilal Ahmed (status review) is registered and every item's stock is 0, when a ration is given to him on 2026-12-14 with collectedBy "   ", then it is refused with "Collector name cannot be empty" (the collector check runs first, not "This family is not eligible for ration" or "Not enough stock for this ration") and nothing changes: the stock stays flour 0 kg, rice 0 kg, sugar 0 kg, oil 0 litres, daal 0 kg, no slip number is used, and his record stays unchanged.
+- R27-h: Given Fatima Bibi got ration on 2026-12-05 with collectedBy "Ahmed Ali" (slip 1), when she gets ration again on 2027-01-05 with collectedBy "Sara Noor", then it is accepted with slip number 2, the second slip shows "Collected by: Sara Noor", the first saved ration still has collector "Ahmed Ali", and the stock becomes flour 80 kg, rice 40 kg, sugar 16 kg, oil 16 litres, daal 16 kg.
+
 ## 5. Edge cases
 - Stock exactly the package: the ration is accepted and the item goes to 0. 0 is not below 0.
 - One item one short: the whole ration is refused even when the other four are enough, and the other four are not touched.
@@ -90,6 +102,12 @@ means flour 100 kg, rice 50 kg, sugar 20 kg, oil 20 litres, daal 20 kg.
 - Two different families on the same day each get their own ration, their own slip number and their own package.
 - The slip never shows the full CNIC (R9).
 - Giving ration does not change the family's details or status.
+- If collectedBy is not given, the head of the family's name is the collector, so the old two-input call still works.
+- A collectedBy value that is empty or only spaces is refused; a single non-space character is a valid collector name.
+- The collector check runs before every other check, so "Collector name cannot be empty" is shown even when the CNIC is not registered, the family is not eligible, the family already got ration this month or the stock is low.
+- A refused collector check uses no slip number and changes no stock or ration, so the next accepted ration gets the next slip number.
+- Each ration keeps its own collector; a ration in another month can have a different collector.
+- The collector name does not change the package, the monthly limit, stock, the report or the CSV.
 
 ## 6. Not included
 - Approving, changing or overriding a review or not-eligible family
@@ -119,3 +137,4 @@ means flour 100 kg, rice 50 kg, sugar 20 kg, oil 20 litres, daal 20 kg.
 
 ## 8. Change log
 - v1 (2026-12-15): first version
+- v2 (2026-12-17): Change 1, Collector name.
