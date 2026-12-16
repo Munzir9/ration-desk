@@ -23,6 +23,7 @@ type Slip = {
   date: string;
   packageName: string;
   items: Record<Item, number>;
+  collectedBy: string;
 };
 
 /** Today's date in the local calendar as YYYY-MM-DD, for the date box default. */
@@ -39,6 +40,7 @@ export default function DistributionPage() {
   const [low, setLow] = useState<Item[]>([]);
   const [cnic, setCnic] = useState("");
   const [date, setDate] = useState("");
+  const [collectedBy, setCollectedBy] = useState("");
   const [slip, setSlip] = useState<Slip | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -66,7 +68,10 @@ export default function DistributionPage() {
     event.preventDefault();
     if (!desk) return;
 
-    const result = desk.distribute(cnic, date);
+    const result =
+      collectedBy === ""
+        ? desk.distribute(cnic, date)
+        : desk.distribute(cnic, date, collectedBy);
     show(desk);
 
     if (!result.ok) {
@@ -88,9 +93,11 @@ export default function DistributionPage() {
       date,
       packageName: packageFor(family.members).name,
       items: result.package,
+      collectedBy: result.collectedBy,
     });
     setRefusal(null);
     setCnic("");
+    setCollectedBy("");
   }
 
   return (
@@ -123,6 +130,17 @@ export default function DistributionPage() {
           />
         </p>
         <p>
+          <label htmlFor="collectedBy">Collected by</label>
+          <br />
+          <input
+            id="collectedBy"
+            name="collectedBy"
+            type="text"
+            value={collectedBy}
+            onChange={(event) => setCollectedBy(event.target.value)}
+          />
+        </p>
+        <p>
           <button type="submit" disabled={!desk}>
             Give ration
           </button>
@@ -139,6 +157,9 @@ export default function DistributionPage() {
           </p>
           <p>
             <strong>Name:</strong> {slip.name}
+          </p>
+          <p>
+            <strong>Collected by:</strong> {slip.collectedBy}
           </p>
           <p>
             <strong>CNIC:</strong> {slip.cnic}

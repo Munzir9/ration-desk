@@ -74,6 +74,8 @@ The lead's tests use these. They are written in `lib/ration-desk.ts`.
   - `ITEM_UNITS`: the unit of each item, `Record<Item, string>` (R11).
 - Added in Feature 4 (Report); keep this name, input and output:
   - `reportCsv(desk: RationDesk, month: string): string`: the exact four-part monthly report CSV text with masked CNICs and no browser code (R26).
+- Changed in Change 1 (Collector name); keep this name, input and output:
+  - `distribute(cnic: string, date: string, collectedBy?: string)`: gives ration and returns `Result<{ slip: string; package: Record<Item, number>; collectedBy: string }>`; `collectedBy` is the optional collector name, with the head of the family as the default (R27).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
