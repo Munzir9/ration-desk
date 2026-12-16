@@ -8,7 +8,7 @@ import {
   type RationDesk,
 } from "@/lib/ration-desk";
 
-// Tests for specs/03-distribution/spec.md, one test per acceptance criterion (R16 to R21).
+// Tests for specs/03-distribution/spec.md, one test per acceptance criterion (R16 to R21 and R27).
 // Expected values come from the spec, never from the code. All details are made up.
 
 const FULL_STOCK: Record<Item, number> = { flour: 100, rice: 50, sugar: 20, oil: 20, daal: 20 };
@@ -20,6 +20,7 @@ const NOT_ELIGIBLE_MESSAGE = "This family is not eligible for ration";
 const NOT_REGISTERED_MESSAGE = "This CNIC is not registered";
 const ALREADY_RECEIVED_MESSAGE = "This family already received ration this month";
 const NOT_ENOUGH_STOCK_MESSAGE = "Not enough stock for this ration";
+const COLLECTOR_EMPTY_MESSAGE = "Collector name cannot be empty";
 
 const FATIMA: FamilyInput = {
   name: "Fatima Bibi",
@@ -623,5 +624,182 @@ describe("R21: slip numbers and slip details", () => {
     expect(result.slip).toBe("3");
     expect(result.package).toEqual(SMALL_PACKAGE);
     expectStock(desk, { flour: 60, rice: 30, sugar: 12, oil: 12, daal: 12 });
+  });
+});
+
+describe("R27: collector name on the slip", () => {
+  it("R27-a: without collectedBy the slip shows the head of the family as collector, slip 1 and Small stock taken", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+
+    const result = desk.distribute(FATIMA.cnic, "2026-12-05");
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.slip).toBe("1");
+    expect(result.collectedBy).toBe("Fatima Bibi");
+    expect(result.package).toEqual(SMALL_PACKAGE);
+    const rations = savedRations(desk) as Array<Record<string, unknown>>;
+    expect(rations).toHaveLength(1);
+    expect(rations[0]).toMatchObject({
+      slip: "1",
+      cnic: FATIMA.cnic,
+      collectedBy: "Fatima Bibi",
+    });
+    expectStock(desk, { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 });
+  });
+
+  it('R27-b: with collectedBy "Ahmed Ali" the slip shows Ahmed Ali, not Fatima Bibi, and the saved ration keeps it', () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+
+    const result = desk.distribute(FATIMA.cnic, "2026-12-05", "Ahmed Ali");
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.slip).toBe("1");
+    expect(result.collectedBy).toBe("Ahmed Ali");
+    expect(result.collectedBy).not.toBe("Fatima Bibi");
+    expect(result.package).toEqual(SMALL_PACKAGE);
+    const rations = savedRations(desk) as Array<Record<string, unknown>>;
+    expect(rations).toHaveLength(1);
+    expect(rations[0]).toMatchObject({
+      slip: "1",
+      cnic: FATIMA.cnic,
+      collectedBy: "Ahmed Ali",
+    });
+    expectStock(desk, { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 });
+  });
+
+  it('R27-c: a one-character collector name "A" is accepted and shown', () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+
+    const result = desk.distribute(FATIMA.cnic, "2026-12-05", "A");
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.slip).toBe("1");
+    expect(result.collectedBy).toBe("A");
+    expect(result.package).toEqual(SMALL_PACKAGE);
+    const rations = savedRations(desk) as Array<Record<string, unknown>>;
+    expect(rations).toHaveLength(1);
+    expect(rations[0]).toMatchObject({
+      slip: "1",
+      cnic: FATIMA.cnic,
+      collectedBy: "A",
+    });
+    expectStock(desk, { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 });
+  });
+
+  it('R27-d: empty collectedBy "" is refused and nothing changes, then a valid try still gets slip 1', () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+    const dataBefore = clone(desk.getData());
+    const familyBefore = clone(desk.getFamily(FATIMA.cnic));
+
+    const refused = desk.distribute(FATIMA.cnic, "2026-12-05", "");
+
+    expectRefused(refused, COLLECTOR_EMPTY_MESSAGE);
+    expectStock(desk, FULL_STOCK);
+    expect(desk.getData()).toEqual(dataBefore);
+    expect(desk.getFamily(FATIMA.cnic)).toEqual(familyBefore);
+    expect(savedRations(desk)).toHaveLength(0);
+
+    const result = desk.distribute(FATIMA.cnic, "2026-12-06", "Ahmed Ali");
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.slip).toBe("1");
+    expect(result.collectedBy).toBe("Ahmed Ali");
+    expect(result.package).toEqual(SMALL_PACKAGE);
+    const rations = savedRations(desk) as Array<Record<string, unknown>>;
+    expect(rations).toHaveLength(1);
+    expect(rations[0]).toMatchObject({
+      slip: "1",
+      cnic: FATIMA.cnic,
+      collectedBy: "Ahmed Ali",
+    });
+    expectStock(desk, { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 });
+  });
+
+  it('R27-e: spaces-only collectedBy "   " is refused and nothing changes', () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+    const dataBefore = clone(desk.getData());
+    const familyBefore = clone(desk.getFamily(FATIMA.cnic));
+
+    const result = desk.distribute(FATIMA.cnic, "2026-12-05", "   ");
+
+    expectRefused(result, COLLECTOR_EMPTY_MESSAGE);
+    expectStock(desk, FULL_STOCK);
+    expect(desk.getData()).toEqual(dataBefore);
+    expect(desk.getFamily(FATIMA.cnic)).toEqual(familyBefore);
+    expect(savedRations(desk)).toHaveLength(0);
+  });
+
+  it("R27-f: an unregistered CNIC with empty collectedBy is refused for the collector first, not for registration", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    const dataBefore = clone(desk.getData());
+    const unknownCnic = "42101-1234567-9";
+
+    const result = desk.distribute(unknownCnic, "2026-12-14", "");
+
+    expectRefused(result, COLLECTOR_EMPTY_MESSAGE);
+    expect(result.ok ? "" : result.error).not.toBe(NOT_REGISTERED_MESSAGE);
+    expectStock(desk, FULL_STOCK);
+    expect(desk.getData()).toEqual(dataBefore);
+    expect(desk.getFamily(unknownCnic)).toBeUndefined();
+    expect((desk.getData() as { families?: unknown[] }).families).toEqual([]);
+    expect(savedRations(desk)).toHaveLength(0);
+  });
+
+  it("R27-g: a review family with 0 stock and spaces-only collectedBy is refused for the collector first", () => {
+    const desk = makeDesk();
+    register(desk, BILAL);
+    const dataBefore = clone(desk.getData());
+    const familyBefore = clone(desk.getFamily(BILAL.cnic));
+
+    const result = desk.distribute(BILAL.cnic, "2026-12-14", "   ");
+
+    expectRefused(result, COLLECTOR_EMPTY_MESSAGE);
+    expect(result.ok ? "" : result.error).not.toBe(NOT_ELIGIBLE_MESSAGE);
+    expect(result.ok ? "" : result.error).not.toBe(NOT_ENOUGH_STOCK_MESSAGE);
+    expectStock(desk, EMPTY_STOCK);
+    expect(desk.getData()).toEqual(dataBefore);
+    expect(desk.getFamily(BILAL.cnic)).toEqual(familyBefore);
+    expect(savedRations(desk)).toHaveLength(0);
+  });
+
+  it("R27-h: two rations in different months keep their own collectors and slip 2 uses the second collector", () => {
+    const desk = makeDesk();
+    fillStock(desk, FULL_STOCK);
+    register(desk, FATIMA);
+
+    const first = desk.distribute(FATIMA.cnic, "2026-12-05", "Ahmed Ali");
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.slip).toBe("1");
+    expect(first.collectedBy).toBe("Ahmed Ali");
+    expectStock(desk, { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 });
+
+    const second = desk.distribute(FATIMA.cnic, "2027-01-05", "Sara Noor");
+
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.slip).toBe("2");
+    expect(second.collectedBy).toBe("Sara Noor");
+    expect(second.package).toEqual(SMALL_PACKAGE);
+    const rations = savedRations(desk) as Array<Record<string, unknown>>;
+    expect(rations).toHaveLength(2);
+    expect(rations[0]).toMatchObject({ slip: "1", collectedBy: "Ahmed Ali" });
+    expect(rations[1]).toMatchObject({ slip: "2", collectedBy: "Sara Noor" });
+    expectStock(desk, { flour: 80, rice: 40, sugar: 16, oil: 16, daal: 16 });
   });
 });
