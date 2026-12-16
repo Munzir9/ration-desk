@@ -110,3 +110,82 @@ All tests are in `tests/03-distribution.test.ts` and use only the made-up famili
 - No DOM test library is installed and Vitest runs in the node environment, so the screen slip, refusal wording, stock table and low-stock warning are checked by hand. Ask before installing anything.
 - This Next.js version has breaking changes; read the guide in `node_modules/next/dist/docs/` before writing the page.
 - The spec is still marked Draft. By AGENTS.md it must be marked Checked before the tests and code tasks start; only the Last task sets it to Done.
+
+## Change 1: Collector name
+
+### 1. Approach
+Add an optional third input, `collectedBy?: string`, to `distribute` in `lib/ration-desk.ts`, keeping the old two-argument call working. Run one more check first, before the family lookup: when `collectedBy` is given (not `undefined`) and is empty or only spaces, return `{ ok: false, error: "Collector name cannot be empty" }` and change nothing. When `collectedBy` is not given, the collector is the family's name; when it is given and valid, the collector is the given text. On success return the resolved collector with `{ slip, package }`, save it on that ration record and read it back through `createRationDesk(saved)`. Show the extra slip line "Collected by: <name>" and add the optional "Collected by" box to the distribution screen. The package, the monthly limit, stock, report and CSV are not touched.
+Write the 8 new tests for R27-a to R27-h first and watch them fail, then build the lib change, then the screen change.
+
+### 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/ration-desk.ts | changed | add the optional `collectedBy` input and the `collectedBy` success output to `distribute`; add the collector check first; default the collector to the head of the family's name when not given; save the collector on each new ration record; keep reading old saved rations that have no collector; leave every other rule unchanged |
+| tests/03-distribution.test.ts | changed | keep the 24 old tests unchanged; add 8 tests, R27-a to R27-h |
+| app/distribution/page.tsx | changed | add the optional "Collected by" box; pass it to `distribute` only when the box has text; show the "Collected by: <name>" line on the slip; clear the box after a successful ration |
+| AGENTS.md | changed | record the changed `distribute` input and output in section 10 (done in the spec task, kept in sync with the code task) |
+| specs/03-distribution/spec.md | changed | Change 1 rules R21 and R27, criteria R27-a to R27-h, edge cases and change log; status set to Done in the new Last task |
+
+### 3. Data
+```
+{
+  families: [ /* unchanged */ ],
+  stock: { flour: 90, rice: 45, sugar: 18, oil: 18, daal: 18 },
+  rations: [
+    {
+      slip: "1",
+      cnic: "42101-1234567-1",
+      date: "2026-12-05",
+      packageName: "Small",
+      items: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+      collectedBy: "Ahmed Ali"
+    }
+  ]
+}
+```
+- Each new ration record stores the resolved collector in `collectedBy`: the given `collectedBy` when it is valid, or the head of the family's name when it was not given.
+- A ration from before Change 1 has no `collectedBy`; it must still load through `createRationDesk(saved)` and still count for its month. The monthly report and CSV do not read `collectedBy` and stay unchanged.
+- No new saved key and no new saved top-level field; `rations` only grows by the one `collectedBy` property.
+- The type in `lib/ration-desk.ts` already adds the optional third input `collectedBy?: string` and the new success output `collectedBy` on `Result<{ slip, package, collectedBy }>`. It is marked optional in the type for now so the existing code still compiles without logic changes; the code task returns it on every success and makes the output field required.
+
+### 4. Functions
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `distribute(cnic, date, collectedBy?)` | full CNIC, date like `"2026-12-05"`, optional collector name | `{ ok: true, slip, package: { flour, rice, sugar, oil, daal }, collectedBy }` or `{ ok: false, error }` | R16, R17, R18, R19, R20, R21, R27 |
+| `getData()` / `createRationDesk(saved?)` | unchanged | saved rations keep each ration's `collectedBy`; old saved data without it still loads | R21, R27 |
+
+The new refusal message is exactly `"Collector name cannot be empty"`.
+The checks run in the new order from the spec: (1) collector name not empty when given, (2) CNIC registered, (3) eligible, (4) not already received this month, (5) enough stock. Only the first failure is returned.
+The collector check runs before the family lookup and before anything is changed. Distinguish "not given" (`undefined`) from "given but empty" (`""` or only spaces): only `undefined` falls back to the head of the family's name; an empty string that was passed is refused. Test for empty or spaces only with `collectedBy.trim().length === 0`, and keep a valid given name as typed.
+No other function changes: `packageFor`, `maskCnic`, `getMonthlyReport`, `reportCsv`, the stock rules and the once-a-month rule stay exactly as they are.
+
+### 5. Screens
+- The distribution form gains one optional text box labelled "Collected by", empty by default.
+- When the box is empty, the page calls `distribute` without `collectedBy` (or with `undefined`), so the slip uses the head of the family's name. When the box has any text, the page passes the text unchanged, including spaces only, so the lib decides and refuses spaces-only with "Collector name cannot be empty".
+- The slip shows the extra line "Collected by: <name>" using the resolved `collectedBy` from the successful result; it is the given name or, when the box was empty, the family's name.
+- A collector refusal shows the lib's exact message in the same refusal area as the other refusals, shows no slip, saves nothing and changes no stock or slip number. The box is cleared after a successful ration.
+- Everything else on the screen stays the same: masked CNIC only, stock table, low-stock warning, localStorage key `"ration-desk-data"`.
+
+### 6. Test plan
+First review the 24 old tests in `tests/03-distribution.test.ts`: all of them call `distribute` with two arguments, so they must keep passing without edits, and saved-ration checks use `toMatchObject`, so the new `collectedBy` field does not break them. Then add the 8 tests for R27-a to R27-h in the same file. Every refusal test checks `ok === false`, the exact message and re-reads stock, saved data, saved rations and the family record to prove nothing changed. Accepted tests check `result.collectedBy`, the saved ration's `collectedBy`, the slip number and the exact stock.
+
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| R27-a: without collectedBy the slip shows the head of the family as collector, slip 1 and Small stock taken | R27-a | tests/03-distribution.test.ts |
+| R27-b: with collectedBy "Ahmed Ali" the slip shows Ahmed Ali, not Fatima Bibi, and the saved ration keeps it | R27-b | tests/03-distribution.test.ts |
+| R27-c: a one-character collector name "A" is accepted and shown | R27-c | tests/03-distribution.test.ts |
+| R27-d: empty collectedBy "" is refused and nothing changes, then a valid try still gets slip 1 | R27-d | tests/03-distribution.test.ts |
+| R27-e: spaces-only collectedBy "   " is refused and nothing changes | R27-e | tests/03-distribution.test.ts |
+| R27-f: an unregistered CNIC with empty collectedBy is refused for the collector first, not for registration | R27-f | tests/03-distribution.test.ts |
+| R27-g: a review family with 0 stock and spaces-only collectedBy is refused for the collector first | R27-g | tests/03-distribution.test.ts |
+| R27-h: two rations in different months keep their own collectors and slip 2 uses the second collector | R27-h | tests/03-distribution.test.ts |
+
+### 7. Risks
+- Checking `!collectedBy` instead of `collectedBy === undefined` would treat a passed empty string as "not given" and accept it, breaking R27-d and R27-f. Check only for `undefined` for the default, then reject empty or spaces-only.
+- Putting the collector check after the family lookup or after another check breaks R27-f, R27-g and the spec check order. Run it first and return before reading or changing anything.
+- Passing `""` from the page when the optional box is empty would refuse every ration where the volunteer left it blank. Omit `collectedBy` when the box is empty, but pass spaces-only text unchanged so the lib refuses it.
+- Saving a trimmed name or defaulting in the page would put a business rule outside the lib. Resolve the default in `distribute` and return/save the resolved collector.
+- Forgetting to save `collectedBy` on the ration or to read it in `readRations` breaks R27-h after saved data is read back. Old saved rations without `collectedBy` must still load and count in the report.
+- Touching the report or CSV code, package, monthly limit or stock rules is out of scope and risks breaking R13, R16 to R20 and R22 to R26; those tests must stay green without edits.
+- Updating the `distribute` signature without updating AGENTS.md section 10 breaks the contract list. Keep both in sync.
+- No DOM test library is installed, so the extra box, the slip line and the refusal message are checked by hand in the browser; ask before installing anything.
