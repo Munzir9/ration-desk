@@ -113,3 +113,88 @@ The units on the screen, the wording of the warning and the whole page are check
 - The two refusal messages are only proposed. If the client changes the wording, only the message constant in the lib changes, because no test pins the text; every test checks ok === false and the unchanged stock.
 - Feature 3 could write the five package amounts again inside distribute() and drift from packageFor. distribute() must reuse packageFor() so the amounts stay in one place.
 - This Next.js version has breaking changes; read the guide in node_modules/next/dist/docs/ before writing the page.
+
+## Change 1: Low stock level
+
+### 1. Approach
+Move the low-stock line in `lib/ration-desk.ts` from one Large package to two Large packages per item, without changing the package amounts (R13), `packageFor`, `ITEM_UNITS`, the public function names or the saved data shape. Keep `LARGE_PACKAGE` at 20 / 10 / 4 / 4 / 4 and make `isLow` compare each item with `LARGE_PACKAGE[item] * LOW_STOCK_PACKAGES`, where `LOW_STOCK_PACKAGES = 2`, so the new low line is flour 40, rice 20, sugar 8, oil 8, daal 8 and the package and low numbers cannot drift apart.
+Write the new and updated R14 tests first and watch them fail against the old one-Large line, then change only `isLow` in the lib. Both screens already show the warning from `getLowStockItems()`, so no screen code changes; the warning text and the saved data stay the same.
+The v1 sections above remain the record of the first build; this section replaces the low-stock line in R14.
+
+### 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/ration-desk.ts | changed | change the low line in `isLow` to two Large packages per item (using `LARGE_PACKAGE` times 2); leave `LARGE_PACKAGE`, `SMALL_PACKAGE`, `packageFor`, `ITEM_UNITS`, the `getLowStockItems` signature, distribution, report and CSV unchanged |
+| tests/02-stock.test.ts | changed | review the old R14-a to R14-k tests, update their numbers to the two-Large line, and add R14-l to R14-n (3 new tests); leave R11, R12, R13 and R15 tests unchanged |
+| app/stock/page.tsx | unchanged | already calls `getLowStockItems()` and shows the warning from its result |
+| app/distribution/page.tsx | unchanged | already calls `getLowStockItems()` and shows the warning from its result |
+| AGENTS.md | unchanged | no public name, input or output changes, so section 10 stays the same |
+| specs/02-stock/spec.md | changed | Change 1 rule R14, criteria R14-a to R14-n, edge cases, client answer and change log; status set to Done in the new Last task |
+
+### 3. Data
+```
+// unchanged saved shape; stock values are just whole numbers
+{
+  families: [ /* unchanged */ ],
+  stock: { flour: 40, rice: 20, sugar: 8, oil: 8, daal: 8 }
+}
+```
+| Item | Large package (R13) | Low line: two Large packages (R14) |
+|---|---|---|
+| flour | 20 kg | 40 kg |
+| rice | 10 kg | 20 kg |
+| sugar | 4 kg | 8 kg |
+| oil | 4 litres | 8 litres |
+| daal | 4 kg | 8 kg |
+
+- No new saved key and no new saved field; `getData()` and `createRationDesk(saved)` stay as they are.
+- `LOW_STOCK_PACKAGES = 2` multiplies the one `LARGE_PACKAGE` constant in `isLow`, so the low line is exactly two Large packages for every item.
+- Below the low line is low, exactly at it is not low, and 0 is low.
+
+### 4. Functions
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `getLowStockItems()` | nothing | the low items as a list, in ITEMS order, using the two-Large-package line | R14 |
+| `isLow(item, quantity)` (internal) | item name, quantity | true when `quantity < LARGE_PACKAGE[item] * LOW_STOCK_PACKAGES` | R14 |
+| `packageFor(members)` | unchanged | unchanged Small and Large amounts | R13 |
+| `addStock`, `getStock`, `getData`, `distribute`, `getMonthlyReport`, `reportCsv` | unchanged | unchanged | R11, R12, R15, R16 to R26 |
+
+No public name, input or output changes, so no type change in `lib/ration-desk.ts` and no change to section 10 of `AGENTS.md`.
+The new low line is exactly: flour below 40 kg, rice below 20 kg, sugar below 8 kg, oil below 8 litres, daal below 8 kg. Exactly at those numbers is not low; 0 is low.
+The package amounts (R13), the amounts given to families, distribution, the report and the CSV stay exactly as they are.
+
+### 5. Screens
+- No screen code changes. `/stock` and `/distribution` both get the low items from `getLowStockItems()`, so their warning automatically uses the new two-Large line.
+- The stock screen still shows the warning only when the list is not empty and names every low item and only those; with flour 39 kg the warning names flour, and with flour 40 kg (and rice 20 kg, sugar 8 kg, oil 8 litres, daal 8 kg) no warning is shown.
+- The two package tables still show the package amounts from `packageFor`, which do not change (R13).
+- The localStorage key `"ration-desk-data"` and saved shape stay the same.
+
+### 6. Test plan
+First review the 15 old R14 tests in `tests/02-stock.test.ts`. Update the tests whose numbers came from the old one-Large line to the new two-Large line, keeping the same criterion IDs: R14-a 39 kg, R14-b 40 kg, R14-c 41 kg, R14-d 19 / 7 / 7 / 7, R14-e 20 / 8 / 8 / 8, R14-f 21 / 9 / 9 / 9, R14-i 39 / 20 / 8 / 8 / 8, R14-j 39 and 19, and R14-k 40 / 20 / 8 / 8 / 8. R14-g and R14-h keep their numbers and expectations. Leave the R11, R12, R13 and R15 tests untouched. Then add the 3 new tests R14-l to R14-n. Run `npm test` before changing the lib and confirm the R14 tests fail while every other test passes.
+
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| R14-a: 39 kg of flour is low | R14-a | tests/02-stock.test.ts |
+| R14-b: exactly 40 kg of flour is not low | R14-b | tests/02-stock.test.ts |
+| R14-c: 41 kg of flour is not low | R14-c | tests/02-stock.test.ts |
+| R14-d: rice 19, sugar 7, oil 7 and daal 7 are all low | R14-d | tests/02-stock.test.ts |
+| R14-e: rice 20, sugar 8, oil 8 and daal 8 are not low | R14-e | tests/02-stock.test.ts |
+| R14-f: rice 21, sugar 9, oil 9 and daal 9 are not low | R14-f | tests/02-stock.test.ts |
+| R14-g: 0 kg of flour is low | R14-g | tests/02-stock.test.ts |
+| R14-h: a new desk reports all five items low | R14-h | tests/02-stock.test.ts |
+| R14-i: only flour is low when flour is 39 and the other four are exactly two Large packages | R14-i | tests/02-stock.test.ts |
+| R14-j: flour 39 and rice 19 are both named | R14-j | tests/02-stock.test.ts |
+| R14-k: all five at exactly two Large packages gives an empty list, so no warning | R14-k | tests/02-stock.test.ts |
+| R14-l: all five just below two Large packages are all low and all five are named | R14-l | tests/02-stock.test.ts |
+| R14-m: a mix of exactly at and just below two Large packages names only rice and oil | R14-m | tests/02-stock.test.ts |
+| R14-n: values above one Large package but below two Large packages are all low and all five are named | R14-n | tests/02-stock.test.ts |
+
+### 7. Risks
+- Multiplying the wrong constant or changing `LARGE_PACKAGE` itself would change the packages (R13) or the amounts given to families. Keep `LARGE_PACKAGE` at 20 / 10 / 4 / 4 / 4 and apply the times-two only inside the low-stock check.
+- Comparing with "or equal" instead of "below" makes exactly 40 kg of flour and the other exact limits low, breaking R14-b, R14-e, R14-k and R14-m.
+- Using a separate hand-typed threshold table could drift from the package amounts. Read `LARGE_PACKAGE[item] * 2` so the low line stays two Large packages.
+- Updating only the code and not the old R14 tests leaves tests expecting 20 kg flour not to be low; review and update the old R14 rows before the code task.
+- Adding new criteria without updating the old R14 rows leaves the spec contradicting itself; keep the old criterion IDs on the new numbers and add R14-l to R14-n.
+- Touching the screens, distribution, report or CSV is out of scope and risks breaking R13, R16 to R26; they already read `getLowStockItems()` or are unrelated and must stay green without edits.
+- No DOM test library is installed, so the warning on the screen is checked by hand in the browser; ask before installing anything.
+- The spec is marked Checked during Change 1; only the new Last task sets it back to Done.
