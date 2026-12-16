@@ -60,7 +60,7 @@ export type RationDesk = {
   addStock(item: string, quantity: number): Result;
   getStock(): Record<Item, number>;
   getLowStockItems(): Item[];
-  distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }>; // date like "2026-12-14"
+  distribute(cnic: string, date: string, collectedBy?: string): Result<{ slip: string; package: Record<Item, number>; collectedBy?: string }>; // date like "2026-12-14"; collectedBy is the optional collector name (Change 1, R27; success returns the resolved name)
   getMonthlyReport(month: string): MonthlyReport; // month like "2026-12"
   getData(): DeskData;
 };
