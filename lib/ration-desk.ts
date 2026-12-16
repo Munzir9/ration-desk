@@ -60,7 +60,7 @@ export type RationDesk = {
   addStock(item: string, quantity: number): Result;
   getStock(): Record<Item, number>;
   getLowStockItems(): Item[];
-  distribute(cnic: string, date: string, collectedBy?: string): Result<{ slip: string; package: Record<Item, number>; collectedBy?: string }>; // date like "2026-12-14"; collectedBy is the optional collector name (Change 1, R27; success returns the resolved name)
+  distribute(cnic: string, date: string, collectedBy?: string): Result<{ slip: string; package: Record<Item, number>; collectedBy: string }>; // date like "2026-12-14"; collectedBy is the optional collector name (Change 1, R27)
   getMonthlyReport(month: string): MonthlyReport; // month like "2026-12"
   getData(): DeskData;
 };
@@ -78,6 +78,7 @@ const CNIC_NOT_REGISTERED = "This CNIC is not registered";
 const FAMILY_NOT_ELIGIBLE = "This family is not eligible for ration";
 const ALREADY_RECEIVED_THIS_MONTH = "This family already received ration this month";
 const NOT_ENOUGH_STOCK = "Not enough stock for this ration";
+const COLLECTOR_NAME_EMPTY = "Collector name cannot be empty";
 
 /** The smallest and largest number of family members (R5). */
 const MIN_MEMBERS = 1;
@@ -114,6 +115,11 @@ const SMALL_MAX_MEMBERS = 4;
 /** The name of the head of the family cannot be empty or only spaces (R1). */
 function hasName(name: string): boolean {
   return name.trim().length > 0;
+}
+
+/** A collector name that is given cannot be empty or only spaces (R27). */
+function hasCollectorName(collectedBy: string): boolean {
+  return collectedBy.trim().length > 0;
 }
 
 /** The CNIC is 5 digits, a dash, 7 digits, a dash, 1 digit, with nothing else (R2). */
@@ -214,6 +220,7 @@ type Ration = {
   date: string;
   packageName: Package["name"];
   items: Record<Item, number>;
+  collectedBy: string;
 };
 
 /** Reads the saved rations out of DeskData, or starts with an empty list (R18, R21). */
@@ -229,6 +236,7 @@ function readRations(saved: DeskData): Ration[] {
       date: record.date,
       packageName: record.packageName,
       items: { ...record.items },
+      collectedBy: typeof record.collectedBy === "string" ? record.collectedBy : "",
     };
   });
 }
@@ -373,7 +381,10 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getLowStockItems(): Item[] {
       return ITEMS.filter((item) => isLow(item, stock[item]));
     },
-    distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }> {
+    distribute(cnic: string, date: string, collectedBy?: string): Result<{ slip: string; package: Record<Item, number>; collectedBy: string }> {
+      if (collectedBy !== undefined && !hasCollectorName(collectedBy)) {
+        return { ok: false, error: COLLECTOR_NAME_EMPTY };
+      }
       const family = families.find((entry) => entry.cnic === cnic);
       if (!family) {
         return { ok: false, error: CNIC_NOT_REGISTERED };
@@ -393,14 +404,16 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         stock[item] = stock[item] - pkg.items[item];
       }
       const slip = nextSlipNumber(rations);
+      const collector = collectedBy === undefined ? family.name : collectedBy;
       rations.push({
         slip,
         cnic,
         date,
         packageName: pkg.name,
         items: { ...pkg.items },
+        collectedBy: collector,
       });
-      return { ok: true, slip, package: { ...pkg.items } };
+      return { ok: true, slip, package: { ...pkg.items }, collectedBy: collector };
     },
     getMonthlyReport(month: string): MonthlyReport {
       const monthRations = rations.filter((ration) => monthOf(ration.date) === month);
