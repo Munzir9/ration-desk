@@ -90,7 +90,7 @@ const REVIEW_PER_PERSON = 12000;
 
 /**
  * What one Large package holds, for a family of 5 or more members (R13).
- * The same numbers are the low line: an item below one Large package is low (R14).
+ * The package amounts do not change; the low line is two of these (R14).
  */
 const LARGE_PACKAGE: Record<Item, number> = {
   flour: 20,
@@ -99,6 +99,9 @@ const LARGE_PACKAGE: Record<Item, number> = {
   oil: 4,
   daal: 4,
 };
+
+/** An item is low below two Large packages of that item (R14). */
+const LOW_STOCK_PACKAGES = 2;
 
 /** What one Small package holds, for a family of 1 to 4 members (R13). */
 const SMALL_PACKAGE: Record<Item, number> = {
@@ -208,9 +211,9 @@ function readStock(saved: DeskData): Record<Item, number> {
   return stock;
 }
 
-/** An item is low when its stock is below one Large package of that item (R14). */
+/** An item is low when its stock is below two Large packages of that item (R14). */
 function isLow(item: Item, quantity: number): boolean {
-  return quantity < LARGE_PACKAGE[item];
+  return quantity < LARGE_PACKAGE[item] * LOW_STOCK_PACKAGES;
 }
 
 /** One ration given; the saved list is used to stop a second ration in the same month (R18). */

@@ -184,30 +184,30 @@ describe("R13: the package for a family size", () => {
 });
 
 describe("R14: the low stock warning", () => {
-  it("R14-a: 19 kg of flour is low", () => {
+  it("R14-a: 39 kg of flour is low", () => {
     const desk = makeDesk();
-    add(desk, { flour: 19 });
+    add(desk, { flour: 39 });
 
     expect(desk.getLowStockItems()).toContain("flour");
   });
 
-  it("R14-b: exactly 20 kg of flour is not low", () => {
+  it("R14-b: exactly 40 kg of flour is not low", () => {
     const desk = makeDesk();
-    add(desk, { flour: 20 });
+    add(desk, { flour: 40 });
 
     expect(desk.getLowStockItems()).not.toContain("flour");
   });
 
-  it("R14-c: 21 kg of flour is not low", () => {
+  it("R14-c: 41 kg of flour is not low", () => {
     const desk = makeDesk();
-    add(desk, { flour: 21 });
+    add(desk, { flour: 41 });
 
     expect(desk.getLowStockItems()).not.toContain("flour");
   });
 
-  it("R14-d: rice 9, sugar 3, oil 3 and daal 3 are all low", () => {
+  it("R14-d: rice 19, sugar 7, oil 7 and daal 7 are all low", () => {
     const desk = makeDesk();
-    add(desk, { rice: 9, sugar: 3, oil: 3, daal: 3 });
+    add(desk, { rice: 19, sugar: 7, oil: 7, daal: 7 });
 
     const low = desk.getLowStockItems();
     for (const item of ["rice", "sugar", "oil", "daal"] as const) {
@@ -215,9 +215,9 @@ describe("R14: the low stock warning", () => {
     }
   });
 
-  it("R14-e: rice 10, sugar 4, oil 4 and daal 4 are not low", () => {
+  it("R14-e: rice 20, sugar 8, oil 8 and daal 8 are not low", () => {
     const desk = makeDesk();
-    add(desk, { rice: 10, sugar: 4, oil: 4, daal: 4 });
+    add(desk, { rice: 20, sugar: 8, oil: 8, daal: 8 });
 
     const low = desk.getLowStockItems();
     for (const item of ["rice", "sugar", "oil", "daal"] as const) {
@@ -225,9 +225,9 @@ describe("R14: the low stock warning", () => {
     }
   });
 
-  it("R14-f: rice 11, sugar 5, oil 5 and daal 5 are not low", () => {
+  it("R14-f: rice 21, sugar 9, oil 9 and daal 9 are not low", () => {
     const desk = makeDesk();
-    add(desk, { rice: 11, sugar: 5, oil: 5, daal: 5 });
+    add(desk, { rice: 21, sugar: 9, oil: 9, daal: 9 });
 
     const low = desk.getLowStockItems();
     for (const item of ["rice", "sugar", "oil", "daal"] as const) {
@@ -247,25 +247,46 @@ describe("R14: the low stock warning", () => {
     expect([...desk.getLowStockItems()].sort()).toEqual(["daal", "flour", "oil", "rice", "sugar"]);
   });
 
-  it("R14-i: only flour is named when only flour is low", () => {
+  it("R14-i: only flour is low when flour is 39 and the other four are exactly two Large packages", () => {
     const desk = makeDesk();
-    add(desk, { flour: 19, rice: 10, sugar: 4, oil: 4, daal: 4 });
+    add(desk, { flour: 39, rice: 20, sugar: 8, oil: 8, daal: 8 });
 
     expect(desk.getLowStockItems()).toEqual(["flour"]);
   });
 
-  it("R14-j: flour and rice are both named when both are low", () => {
+  it("R14-j: flour 39 and rice 19 are both named", () => {
     const desk = makeDesk();
-    add(desk, { flour: 19, rice: 9, sugar: 4, oil: 4, daal: 4 });
+    add(desk, { flour: 39, rice: 19, sugar: 8, oil: 8, daal: 8 });
 
     expect(desk.getLowStockItems()).toEqual(["flour", "rice"]);
   });
 
-  it("R14-k: no item low gives an empty list, so no warning", () => {
+  it("R14-k: all five at exactly two Large packages gives an empty list, so no warning", () => {
     const desk = makeDesk();
-    add(desk, { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 });
+    add(desk, { flour: 40, rice: 20, sugar: 8, oil: 8, daal: 8 });
 
     expect(desk.getLowStockItems()).toEqual([]);
+  });
+
+  it("R14-l: all five just below two Large packages are all low and all five are named", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 39, rice: 19, sugar: 7, oil: 7, daal: 7 });
+
+    expect([...desk.getLowStockItems()].sort()).toEqual(["daal", "flour", "oil", "rice", "sugar"]);
+  });
+
+  it("R14-m: a mix of exactly at and just below two Large packages names only rice and oil", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 40, rice: 19, sugar: 8, oil: 7, daal: 8 });
+
+    expect(desk.getLowStockItems()).toEqual(["rice", "oil"]);
+  });
+
+  it("R14-n: values above one Large package but below two Large packages are all low and all five are named", () => {
+    const desk = makeDesk();
+    add(desk, { flour: 30, rice: 15, sugar: 6, oil: 6, daal: 6 });
+
+    expect([...desk.getLowStockItems()].sort()).toEqual(["daal", "flour", "oil", "rice", "sugar"]);
   });
 });
 
